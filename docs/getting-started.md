@@ -3,6 +3,7 @@
 ## See it work
 
 You need [Rust](https://rustup.rs). The right version installs itself from `rust-toolchain.toml`.
+A C compiler is needed too: see [Set up](development.md#set-up).
 
 ```sh
 git clone https://github.com/standing-order-labs/strayauth
