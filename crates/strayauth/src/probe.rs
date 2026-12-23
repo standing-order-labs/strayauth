@@ -25,7 +25,8 @@ use std::{
     rc::Rc,
 };
 
-type Submitter<'a, S> = Box<dyn Fn(&S) -> Address + 'a>;
+/// Picks an address out of the scenario.
+type Who<'a, S> = Box<dyn Fn(&S) -> Address + 'a>;
 type Setup<'a, S> = Box<dyn Fn(&Env) -> S + 'a>;
 type MakeCall<'a, S> = Box<dyn Fn(&Env, &S) -> Call + 'a>;
 type Number<'a, S> = (String, Box<dyn Fn(&Env, &S) -> i128 + 'a>);
@@ -79,7 +80,8 @@ pub struct Probe<'a, S> {
     numbers: std::vec::Vec<Number<'a, S>>,
     delay: u32,
     ledger: Option<Ledger>,
-    submitter: Option<Submitter<'a, S>>,
+    submitter: Option<Who<'a, S>>,
+    assumed: std::vec::Vec<Who<'a, S>>,
 }
 
 impl Baseline {
@@ -121,7 +123,26 @@ impl<'a, S> Probe<'a, S> {
             delay: 0,
             ledger: None,
             submitter: None,
+            assumed: std::vec::Vec::new(),
         }
+    }
+
+    /// Take it for granted that this deployed contract, such as a smart wallet, signs what the
+    /// call asks of it. May be used more than once.
+    ///
+    /// While signatures are checked, the contract is replaced by one that approves everything and
+    /// has no other functions. The probe then answers what the wallet's approval permits. It does
+    /// not test the wallet, and a call that uses the wallet's own functions will fail.
+    pub fn assume_signed_by(mut self, who: impl Fn(&S) -> Address + 'a) -> Self {
+        self.assumed.push(Box::new(who));
+        self
+    }
+
+    fn assumed(&self, state: &S) -> std::vec::Vec<ScAddress> {
+        self.assumed
+            .iter()
+            .map(|who| ScAddress::from(&who(state)))
+            .collect()
     }
 
     /// Say who submits the transaction. Wallets then rely on the signature of the transaction
@@ -246,7 +267,9 @@ impl<'a, S> Probe<'a, S> {
     ) -> Result<Finding, Verdict> {
         let entry = &base.entries[position];
         let (env, state, call) = self.fresh();
-        can_sign(&env, &entry.authorizer).map_err(|why| Verdict::Skipped(Skip::Authorizer(why)))?;
+        let assumed = self.assumed(&state);
+        can_sign(&env, &entry.authorizer, &assumed)
+            .map_err(|why| Verdict::Skipped(Skip::Authorizer(why)))?;
         env.ledger().with_mut(|ledger| {
             ledger.sequence_number = ledger.sequence_number.saturating_add(self.delay);
             ledger.timestamp = ledger
@@ -256,7 +279,7 @@ impl<'a, S> Probe<'a, S> {
         let mut held = std::vec::Vec::new();
         for (index, _) in earlier {
             let entry = &base.entries[*index];
-            if can_sign(&env, &entry.authorizer).is_ok() {
+            if can_sign(&env, &entry.authorizer, &assumed).is_ok() {
                 held.push((*index, entry));
             }
         }
@@ -368,10 +391,11 @@ impl<'a, S> Probe<'a, S> {
         let (env, state, _) = self.fresh();
         self.check_invariants(&env, &state)?;
         let before = self.read(&env, &state);
+        let assumed = self.assumed(&state);
         let mut signed = std::vec::Vec::new();
         let mut unsupported = None;
         for (position, entry) in entries.iter().enumerate() {
-            match can_sign(&env, &entry.authorizer) {
+            match can_sign(&env, &entry.authorizer, &assumed) {
                 Ok(()) => signed.push((position, entry)),
                 Err(why) => {
                     unsupported.get_or_insert((entry.authorizer.clone(), why));

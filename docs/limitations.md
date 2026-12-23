@@ -17,9 +17,9 @@ normally use source-account credentials. Those cannot be taken out of the transa
 exposed. Findings apply when someone else submits: a relayer, a sponsor, or another party to the same
 transaction. The tool assumes that case unless you name the submitter with `Probe::submitted_by`.
 
-**Contract authorizers.** An authorizer that is a contract deployed by the scenario, such as a smart
-wallet or a treasury, cannot be replayed yet. It is reported as an error or as `Skipped`, never as
-clean.
+**Contract authorizers.** When a deployed contract signs, such as a smart wallet, the library cannot
+make its signature. The probe ends in an error until you say `assume_signed_by`. The wallet is then
+replaced by one that approves everything, so the wallet's own rules are not tested.
 
 **Contract creations.** Entries that authorize creating a contract are reported and not replayed.
 

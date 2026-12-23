@@ -11,8 +11,8 @@ call. Usually a contract spends its own tokens through another contract and does
 `authorize_as_current_contract` first.
 
 **`cannot sign for C...: the authorizer is a contract deployed by the scenario`.** A deployed contract
-has to approve something as an account would. This is not supported yet. See
-[the limitations](limitations.md).
+has to approve something as an account would. If it is a wallet, add `assume_signed_by`. If it is a
+contract that spends its own tokens, it may need to call `authorize_as_current_contract`.
 
 **`invariant ... is false even without a replay`.** Check it against the state right after `setup`.
 An invariant such as "the order is paid" is false before the call. Write "money received means the

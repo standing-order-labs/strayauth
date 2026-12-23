@@ -127,14 +127,14 @@ If we describe your project wrongly, please open an issue.
 
 ## Limitations
 
-A clean result covers one call with one set of arguments. Smart wallets and other deployed contracts
-cannot act as the signer yet. Functions that check nothing at all are a different fault, which this
+A clean result covers one call with one set of arguments. When a smart wallet signs, its approval is
+assumed and its own rules are not tested. Functions that check nothing at all are a different fault, which this
 tool does not look for. [The full list](docs/limitations.md) is short and worth reading before you
 rely on a result.
 
 ## Roadmap
 
-Next are signers that are contracts, more orders of submission, and a release on crates.io. See
+Next are real signatures for smart wallets, more orders of submission, and a release on crates.io. See
 [the roadmap](docs/ROADMAP.md).
 
 ## Contributing

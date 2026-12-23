@@ -59,7 +59,7 @@ depends on who authorizes it:
 
 - a `C...` address with nothing deployed at it gets the SDK's accept-everything account;
 - a `G...` account gets a test key as its only signer, and a real signature;
-- a contract that the scenario deployed gets nothing, and the entry is skipped.
+- a contract that the scenario deployed gets nothing, unless the author asked to assume its approval.
 
 An entry keeps its nonce from one step to the next. That is why the report can say whether the
 user's own call still works after a replay.

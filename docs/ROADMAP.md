@@ -14,7 +14,7 @@ means that nobody has promised it.
 
 ## 2. More signers (next)
 
-- Contract accounts as authorizers, with a signer supplied by the test (idea).
+- Real signatures for contract accounts, supplied by the test, so that the wallet's own rules count (idea).
 - Entries that authorize creating a contract (idea).
 - Multisig accounts, to show which signers a stray entry needs (idea).
 
