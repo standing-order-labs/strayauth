@@ -10,6 +10,7 @@ pub mod enforce;
 pub mod entry;
 pub mod probe;
 pub mod report;
+pub mod state;
 
 pub use call::Call;
 pub use enforce::Unsupported;
@@ -18,3 +19,4 @@ pub use probe::{Probe, ProbeError};
 pub use report::{Finding, Report, Skip, Verdict, Watched};
 /// Ledger entries and settings, as written by `stellar snapshot create`.
 pub use soroban_ledger_snapshot::LedgerSnapshot;
+pub use state::{Difference, Kind};

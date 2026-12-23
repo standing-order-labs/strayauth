@@ -3,7 +3,7 @@
 use crate::{
     enforce::{can_sign, enforce},
     report::{Finding, Report, Skip, Verdict, Watched},
-    Call, Entry, Tie, Unsupported,
+    state, Call, Entry, Tie, Unsupported,
 };
 use soroban_ledger_snapshot::LedgerSnapshot;
 use soroban_sdk::{
@@ -76,6 +76,7 @@ struct Baseline {
     entries: std::vec::Vec<Entry>,
     before: std::vec::Vec<i128>,
     after: std::vec::Vec<i128>,
+    writes: state::Writes,
 }
 
 impl<'a, S> Probe<'a, S> {
@@ -146,6 +147,7 @@ impl<'a, S> Probe<'a, S> {
             entry: entry.clone(),
             verdict,
             watched: std::vec::Vec::new(),
+            differences: std::vec::Vec::new(),
             call_still_works: None,
         };
         match (entry.tie(&base.call), entry.root()) {
@@ -173,7 +175,9 @@ impl<'a, S> Probe<'a, S> {
                 .saturating_add(u64::from(self.delay) * SECONDS_PER_LEDGER);
         });
         enforce(&env, &[(position, entry)]);
+        let start = state::read(&env);
         invoke(&env, root).map_err(Verdict::Refused)?;
+        let writes = state::writes(&start, &state::read(&env));
         let broken = self.broken(&env, &state);
         let watched = self
             .read(&env, &state)
@@ -205,6 +209,7 @@ impl<'a, S> Probe<'a, S> {
                 Verdict::Broken(broken)
             },
             watched,
+            differences: state::differences(&base.writes, &writes),
         })
     }
 
@@ -241,25 +246,15 @@ impl<'a, S> Probe<'a, S> {
         env.mock_all_auths_allowing_non_root_auth();
         invoke(&env, &call).map_err(ProbeError::CallFailed)?;
         let entries = recorded(&env);
-        let (before, after) = self.confirm(&entries)?;
-        Ok(Baseline {
-            call,
-            entries,
-            before,
-            after,
-        })
+        self.confirm(call, entries)
     }
 
     /// Granting everything hides mistakes that the network would refuse, such as a contract that
     /// forgets `authorize_as_current_contract`. Replays on top of such a call would mean nothing.
     ///
-    /// Returns the watched numbers before and after.
-    #[allow(clippy::type_complexity)]
-    fn confirm(
-        &self,
-        entries: &[Entry],
-    ) -> Result<(std::vec::Vec<i128>, std::vec::Vec<i128>), ProbeError> {
-        let (env, state, call) = self.fresh();
+    /// Returns what that run looked like.
+    fn confirm(&self, call: Call, entries: std::vec::Vec<Entry>) -> Result<Baseline, ProbeError> {
+        let (env, state, _) = self.fresh();
         self.check_invariants(&env, &state)?;
         let before = self.read(&env, &state);
         let mut signed = std::vec::Vec::new();
@@ -273,12 +268,21 @@ impl<'a, S> Probe<'a, S> {
             }
         }
         enforce(&env, &signed);
+        let start = state::read(&env);
         invoke(&env, &call).map_err(|why| match unsupported {
             Some((address, reason)) => ProbeError::Unsupported(address, reason),
             None => ProbeError::NotEnforceable(why),
         })?;
         self.check_invariants(&env, &state)?;
-        Ok((before, self.read(&env, &state)))
+        let after = self.read(&env, &state);
+        let writes = state::writes(&start, &state::read(&env));
+        Ok(Baseline {
+            call,
+            entries,
+            before,
+            after,
+            writes,
+        })
     }
 
     fn fresh(&self) -> (Env, S, Call) {

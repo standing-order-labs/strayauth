@@ -1,6 +1,6 @@
 //! What a probe found.
 
-use crate::{enforce::Unsupported, probe::short, Call, Entry};
+use crate::{enforce::Unsupported, probe::short, state::Difference, Call, Entry};
 
 /// What happened when one entry was submitted without the call it was signed for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,6 +57,9 @@ pub struct Finding {
     pub verdict: Verdict,
     /// Watched numbers. Empty unless the inner call went through.
     pub watched: std::vec::Vec<Watched>,
+    /// Ledger entries that end up differently from the whole call. Empty unless the inner call
+    /// went through.
+    pub differences: std::vec::Vec<Difference>,
     /// Whether the user's own call still worked afterwards, with the same signatures.
     /// `None` when the inner call did not go through.
     pub call_still_works: Option<bool>,
@@ -168,6 +171,9 @@ impl std::fmt::Display for Finding {
                 "             {}: {} before, {} as intended, {} after the replay",
                 w.name, w.before, w.intended, w.detached
             )?;
+        }
+        for difference in &self.differences {
+            writeln!(f, "             {difference}")?;
         }
         if self.call_still_works == Some(false) {
             writeln!(
