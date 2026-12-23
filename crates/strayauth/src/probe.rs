@@ -111,7 +111,9 @@ impl<'a, S> Probe<'a, S> {
     /// Start every run from entries that `source` looks up when they are first needed, for
     /// example over RPC. `info` gives the ledger number, time and network.
     ///
-    /// `source` is asked again in every run, so it should cache what it finds.
+    /// `source` is asked again in every run, so it should cache what it finds. The SDK panics
+    /// when a source returns an error. To avoid that, record the error, return `Ok(None)`, and
+    /// ignore the report afterwards.
     pub fn on_source(mut self, source: Rc<dyn SnapshotSource>, info: LedgerInfo) -> Self {
         self.ledger = Some(Box::new(move || SnapshotSourceInput {
             source: source.clone(),

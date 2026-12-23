@@ -3,6 +3,7 @@
 //! Exit codes: 0 nothing found, 1 something found, 2 the check could not be done.
 
 mod entries;
+mod replay;
 mod rpc;
 mod tx;
 
@@ -23,6 +24,18 @@ struct Args {
 enum Command {
     /// Classify the authorization entries attached to a transaction. Works offline.
     Entries {
+        /// The transaction as base64 XDR. Reads standard input when left out.
+        #[arg(long)]
+        tx: Option<String>,
+    },
+    /// Replay parts of a transaction against a copy of a live network's state.
+    ///
+    /// Reads ledger entries over RPC and runs everything on this machine. Nothing is signed with
+    /// a real key and nothing is submitted.
+    Replay {
+        /// A Stellar RPC server, for example https://soroban-testnet.stellar.org
+        #[arg(long, env = "STELLAR_RPC_URL", hide_env_values = true)]
+        rpc_url: String,
         /// The transaction as base64 XDR. Reads standard input when left out.
         #[arg(long)]
         tx: Option<String>,
@@ -48,6 +61,16 @@ fn run(args: Args) -> Result<bool, Box<dyn std::error::Error>> {
             let attached = entries::classify(&tx);
             print!("{}", entries::text(&tx, &attached));
             Ok(attached.iter().any(entries::Attached::is_exposed))
+        }
+        Command::Replay { rpc_url, tx } => {
+            let tx = tx::decode(&input(tx)?)?;
+            let report = replay::run(rpc::Http::new(&rpc_url), &tx)?;
+            print!("{}", replay::text(&tx, &report));
+            let found = report.detached().count() > 0;
+            if !found && report.skipped().count() > 0 {
+                return Err("some entries could not be replayed, see SKIPPED above".into());
+            }
+            Ok(found)
         }
     }
 }

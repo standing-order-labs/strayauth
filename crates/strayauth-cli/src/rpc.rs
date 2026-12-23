@@ -1,5 +1,4 @@
 //! The few Stellar RPC methods this tool reads. It never sends a transaction.
-#![allow(dead_code)] // Used by the replay command, added next.
 
 use serde_json::{json, Value};
 use soroban_sdk::{
