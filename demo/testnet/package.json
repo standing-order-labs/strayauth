@@ -4,7 +4,16 @@
   "type": "module",
   "description": "Shows a stray authorization being used on Stellar testnet.",
   "license": "Apache-2.0",
-  "engines": { "node": ">=22" },
-  "scripts": { "start": "node stray.mjs" },
-  "dependencies": { "@stellar/stellar-sdk": "17.5.0" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node stray.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "overrides": {
+    "axios": "1.23.0"
+  }
 }

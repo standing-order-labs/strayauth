@@ -29,5 +29,5 @@ Only the latest commit on `main`, until the first release. After that, the lates
 
 ## Status
 
-The code has not been audited. The contracts under `contracts/` are examples, and two of them are
+The code has not been audited. The contracts under `contracts/` are examples, and those with `loose` in their name are
 faulty on purpose. Do not deploy any of them for real use.
