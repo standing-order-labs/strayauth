@@ -3,6 +3,7 @@
 //! Exit codes: 0 nothing found, 1 something found, 2 the check could not be done.
 
 mod entries;
+mod rpc;
 mod tx;
 
 use clap::{Parser, Subcommand};

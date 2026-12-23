@@ -16,5 +16,7 @@ workspace = true
 
 [dependencies]
 clap = { workspace = true }
+serde_json = { workspace = true }
 soroban-sdk = { workspace = true, features = ["testutils"] }
 strayauth = { path = "../strayauth", version = "0.1.0" }
+ureq = { workspace = true }
