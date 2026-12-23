@@ -1,0 +1,20 @@
+[package]
+name = "strayauth-cli"
+description = "Check a Stellar transaction for authorizations that can be submitted on their own."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "strayauth"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+clap = { workspace = true }
+soroban-sdk = { workspace = true, features = ["testutils"] }
+strayauth = { path = "../strayauth", version = "0.1.0" }
