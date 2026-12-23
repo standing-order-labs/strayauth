@@ -94,6 +94,64 @@ impl Report {
     }
 }
 
+impl std::fmt::Display for Report {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let contract = short(&self.call.as_xdr().contract_address);
+        writeln!(f, "call {contract}.{}", self.call.function())?;
+        if self.findings.is_empty() {
+            writeln!(f, "  needs no signed authorization")?;
+        }
+        for finding in &self.findings {
+            write!(f, "{finding}")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::fmt::Display for Finding {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let who = short(&self.entry.authorizer);
+        let root = self.root_label();
+        match &self.verdict {
+            Verdict::Tied => {
+                writeln!(f, "  ok       {who} signs {root}, which is the call itself")?
+            }
+            Verdict::Refused(why) => writeln!(
+                f,
+                "  ok       {who} signs {root}; submitted alone it is refused: {why}"
+            )?,
+            Verdict::Detached => writeln!(
+                f,
+                "  DETACHED {who} signs {root}; anyone holding it can submit it alone"
+            )?,
+            Verdict::Broken(names) => {
+                writeln!(
+                    f,
+                    "  BROKEN   {who} signs {root}; submitted alone it breaks:"
+                )?;
+                for name in names {
+                    writeln!(f, "             {name}")?;
+                }
+            }
+            Verdict::Skipped(why) => writeln!(f, "  SKIPPED  {who} signs {root}: {why}")?,
+        }
+        for w in &self.watched {
+            writeln!(
+                f,
+                "             {}: {} before, {} as intended, {} after the replay",
+                w.name, w.before, w.intended, w.detached
+            )?;
+        }
+        if self.call_still_works == Some(false) {
+            writeln!(
+                f,
+                "             the call the user signed for no longer works"
+            )?;
+        }
+        Ok(())
+    }
+}
+
 impl Finding {
     /// The function the entry starts at, with the contract shortened.
     pub fn root_label(&self) -> String {
