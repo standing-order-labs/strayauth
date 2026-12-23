@@ -1,0 +1,30 @@
+# Dependency policy, checked by cargo-deny in .github/workflows/deps.yml.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+# An unmaintained crate deep in the Soroban SDK is not something this repository can replace.
+unmaintained = "workspace"
+
+[licenses]
+version = 2
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "CDLA-Permissive-2.0", # Mozilla's root certificates, used for TLS.
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+]
+
+[bans]
+multiple-versions = "allow" # The SDK's own tree already holds several.
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
