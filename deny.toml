@@ -7,6 +7,12 @@ all-features = true
 version = 2
 # An unmaintained crate deep in the Soroban SDK is not something this repository can replace.
 unmaintained = "workspace"
+ignore = [
+  # crypto-bigint 0.5 leaks secrets through timing. soroban-env-host 30 requires it for secp256k1 and
+  # secp256r1, where it only checks signatures, and strayauth signs only with a public ed25519 test
+  # key. There is no secret to leak. Remove this when the host moves to a fixed version.
+  { id = "RUSTSEC-2026-0387", reason = "no secret keys; pinned by soroban-env-host 30" },
+]
 
 [licenses]
 version = 2
