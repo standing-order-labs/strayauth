@@ -118,6 +118,7 @@ impl<'a, S> Probe<'a, S> {
             entry: entry.clone(),
             verdict,
             watched: std::vec::Vec::new(),
+            call_still_works: None,
         };
         match (entry.tie(&base.call), entry.root()) {
             (Tie::Tied, _) => without_replay(Verdict::Tied),
@@ -151,8 +152,19 @@ impl<'a, S> Probe<'a, S> {
                 detached,
             })
             .collect();
+        // The nonce on this entry is now spent, so the call it was signed for usually fails.
+        enforce(
+            &env,
+            &base
+                .entries
+                .iter()
+                .enumerate()
+                .collect::<std::vec::Vec<_>>(),
+        );
+        let call_still_works = Some(invoke(&env, &base.call).is_ok());
         Ok(Finding {
             entry: entry.clone(),
+            call_still_works,
             verdict: if broken.is_empty() {
                 Verdict::Detached
             } else {

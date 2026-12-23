@@ -20,6 +20,18 @@ fn the_tied_vault_has_nothing_to_submit() {
     assert_eq!(report.detached().count(), 0);
 }
 
+#[test]
+fn a_replay_uses_up_the_signature_the_real_deposit_needed() {
+    let report = common::deposit(common::loose, 100).run().unwrap();
+    assert_eq!(report.findings[0].call_still_works, Some(false));
+}
+
+#[test]
+fn the_real_call_is_not_retried_when_nothing_was_replayed() {
+    let report = common::deposit(common::tied, 100).run().unwrap();
+    assert_eq!(report.findings[0].call_still_works, None);
+}
+
 /// An inner contract that only its known front contract may call.
 #[contract]
 struct Ledger;

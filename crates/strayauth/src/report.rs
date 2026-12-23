@@ -57,6 +57,9 @@ pub struct Finding {
     pub verdict: Verdict,
     /// Watched numbers. Empty unless the inner call went through.
     pub watched: std::vec::Vec<Watched>,
+    /// Whether the user's own call still worked afterwards, with the same signatures.
+    /// `None` when the inner call did not go through.
+    pub call_still_works: Option<bool>,
 }
 
 /// Everything a probe learned about one call.
