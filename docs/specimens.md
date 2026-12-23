@@ -9,10 +9,12 @@ and do not copy the ones marked loose.
 | [`vault-loose`](../contracts/vault-loose/src/lib.rs) | The same deposit without the check. The transfer can be taken out. |
 | [`checkout-tied`](../contracts/checkout-tied/src/lib.rs) | A payment to a merchant, tied to an order. |
 | [`checkout-loose`](../contracts/checkout-loose/src/lib.rs) | The same payment, which can be made without the order being marked paid. |
+| [`swap-tied`](../contracts/swap-tied/src/lib.rs) | Two people trade, and both authorize the trade. |
+| [`swap-loose`](../contracts/swap-loose/src/lib.rs) | The same trade, where either side can be taken without the other. |
 | [`rewards`](../contracts/rewards/src/lib.rs) | A claim that is complete on its own. |
 | [`batcher`](../contracts/batcher/src/lib.rs) | Many claims in one call. They come apart, and that is harmless. |
 
-Each loose contract differs from its tied twin by one line. Both twins pass the same unit tests.
+Each loose contract differs from its tied twin only by the missing `require_auth`. Both twins pass the same unit tests.
 
 ## Storage
 
@@ -28,7 +30,7 @@ Every write extends its entry to 30 days, and so does every read of instance sto
 persistent entries do not extend them. An entry nobody writes for 30 days is archived, not deleted,
 and has to be restored before the next use.
 
-`batcher` stores nothing.
+The swaps and `batcher` store nothing.
 
 ## Events
 
@@ -38,6 +40,7 @@ and has to be restored before the next use.
 | `withdrawn` | `from` | `amount` |
 | `opened` | `order` | `price` |
 | `paid` | `order`, `buyer` | `price` |
+| `swapped` | `a`, `b` | `gave_a`, `gave_b` |
 | `claimed` | `who` | `points` |
 
 The first topic is always the event name. A stray transfer emits the token's own event and none of
@@ -56,5 +59,7 @@ these, so an indexer that follows only the vault does not see the money arrive.
 | checkouts | 3 | `UnknownOrder` |
 | checkouts | 4 | `AlreadyPaid` |
 | checkouts | 5 | `NotInitialized` |
+| swaps | 1 | `InvalidAmount` |
+| swaps | 2 | `SamePerson` |
 | `rewards` | 1 | `AlreadyClaimed` |
 | `batcher` | 1 | `BatchSize` |

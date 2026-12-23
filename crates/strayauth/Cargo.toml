@@ -23,3 +23,5 @@ batcher = { path = "../../contracts/batcher" }
 checkout-loose = { path = "../../contracts/checkout-loose" }
 checkout-tied = { path = "../../contracts/checkout-tied" }
 rewards = { path = "../../contracts/rewards" }
+swap-loose = { path = "../../contracts/swap-loose" }
+swap-tied = { path = "../../contracts/swap-tied" }

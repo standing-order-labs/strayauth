@@ -18,4 +18,4 @@ First version.
 - Real signature checks for classic accounts.
 - Assertions for contract tests, with a list of functions that may be stray.
 - `strayauth entries` and `strayauth replay`, with text and JSON output.
-- Six specimen contracts and a testnet demo.
+- Eight specimen contracts and a testnet demo.
