@@ -1,0 +1,16 @@
+/target
+**/*.rs.bk
+.soroban/
+.stellar/
+test_snapshots/
+
+# Never commit keys
+.env
+.env.*
+*.secret
+*.key
+
+.DS_Store
+.idea/
+.vscode/
+node_modules/
