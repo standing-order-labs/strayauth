@@ -11,4 +11,5 @@
 
 | Page | What it answers |
 | --- | --- |
+| [Decision records](adr/README.md) | Why it works this way, and what was turned down |
 | [Testnet record](deployments/testnet.md) | What was deployed, what happened, how to repeat it |
