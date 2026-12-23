@@ -197,7 +197,7 @@ impl<'a, S> Probe<'a, S> {
         enforce(&env, &[(position, entry)]);
         let start = state::read(&env);
         invoke(&env, root).map_err(Verdict::Refused)?;
-        let writes = state::writes(&start, &state::read(&env));
+        let writes = self.writes(&start, &env);
         let broken = self.broken(&env, &state);
         let watched = self
             .read(&env, &state)
@@ -230,6 +230,15 @@ impl<'a, S> Probe<'a, S> {
             },
             watched,
             differences: state::differences(&base.writes, &writes),
+        })
+    }
+
+    /// What changed in `env` since `start`.
+    fn writes(&self, start: &state::State, env: &Env) -> state::Writes {
+        let ledger = self.ledger.as_ref().map(|ledger| ledger().source);
+        state::writes(start, &state::read(env), |key| {
+            let (entry, _) = ledger.as_ref()?.get(&Rc::new(key.clone())).ok()??;
+            Some(entry.data.clone())
         })
     }
 
@@ -295,7 +304,7 @@ impl<'a, S> Probe<'a, S> {
         })?;
         self.check_invariants(&env, &state)?;
         let after = self.read(&env, &state);
-        let writes = state::writes(&start, &state::read(&env));
+        let writes = self.writes(&start, &env);
         Ok(Baseline {
             call,
             entries,

@@ -190,7 +190,13 @@ mod tests {
         let report = run(server, &tx).unwrap();
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].verdict, Verdict::Detached);
-        assert_eq!(report.findings[0].differences[0].kind, Kind::Missing);
+        let differences = &report.findings[0].differences;
+        assert_eq!(
+            differences.len(),
+            1,
+            "only the shares are missing: {differences:?}"
+        );
+        assert_eq!(differences[0].kind, Kind::Missing);
         assert!(
             lookups.get() < 20,
             "entries should be cached, got {} lookups",

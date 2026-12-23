@@ -29,15 +29,19 @@ pub struct Difference {
 
 /// The value written to each entry, or `None` when it was deleted.
 pub(crate) type Writes = BTreeMap<LedgerKey, Option<LedgerEntryData>>;
-type State = BTreeMap<LedgerKey, LedgerEntryData>;
+/// Every entry the host has seen, or `None` where it found or left nothing.
+pub(crate) type State = BTreeMap<LedgerKey, Option<LedgerEntryData>>;
 
 pub(crate) fn read(env: &Env) -> State {
-    env.to_ledger_snapshot()
-        .ledger_entries
-        .into_iter()
-        .filter(|(key, _)| !is_nonce(key))
-        .map(|(key, (entry, _))| (*key, entry.data))
-        .collect()
+    let saved = env.to_ledger_snapshot().ledger_entries.into_iter();
+    let mut state: State = saved
+        .map(|(key, (entry, _))| (*key, Some(entry.data)))
+        .collect();
+    for (key, found) in env.host().get_stored_entries().unwrap_or_default() {
+        state.insert((*key).clone(), found.map(|(entry, _)| entry.data.clone()));
+    }
+    state.retain(|key, _| !is_nonce(key));
+    state
 }
 
 /// Every replay spends a nonce. That is bookkeeping, not an effect of the call.
@@ -46,11 +50,22 @@ fn is_nonce(key: &LedgerKey) -> bool {
 }
 
 /// Entries whose value changed between two states. Lifetime extensions alone are not changes.
-pub(crate) fn writes(before: &State, after: &State) -> Writes {
-    let keys: BTreeSet<&LedgerKey> = before.keys().chain(after.keys()).collect();
-    keys.into_iter()
-        .filter(|key| before.get(key) != after.get(key))
-        .map(|key| (key.clone(), after.get(key).cloned()))
+///
+/// With an on-demand source, an entry first appears in the state when something reads it.
+/// `original` says what such an entry held on the ledger, so that reading is not taken for
+/// writing.
+pub(crate) fn writes(
+    before: &State,
+    after: &State,
+    original: impl Fn(&LedgerKey) -> Option<LedgerEntryData>,
+) -> Writes {
+    after
+        .iter()
+        .filter(|(key, value)| match before.get(key) {
+            Some(old) => old != *value,
+            None => original(key) != **value,
+        })
+        .map(|(key, value)| (key.clone(), value.clone()))
         .collect()
 }
 
@@ -170,18 +185,36 @@ mod tests {
         };
         items
             .iter()
-            .map(|(name, n)| (key(symbol(name)), entry(name, *n)))
+            .map(|(name, n)| (key(symbol(name)), Some(entry(name, *n))))
             .collect()
+    }
+
+    fn nothing(_: &LedgerKey) -> Option<LedgerEntryData> {
+        None
     }
 
     #[test]
     fn only_changed_entries_are_writes() {
-        let found = writes(
-            &state(&[("a", 1), ("b", 1), ("c", 1)]),
-            &state(&[("a", 1), ("b", 2)]),
-        );
+        let mut after = state(&[("a", 1), ("b", 2)]);
+        after.insert(key(symbol("c")), None);
+        let found = writes(&state(&[("a", 1), ("b", 1), ("c", 1)]), &after, nothing);
         assert_eq!(found.len(), 2);
         assert_eq!(found[&key(symbol("c"))], None, "a deletion is a write");
+    }
+
+    #[test]
+    fn an_entry_that_was_only_loaded_is_not_a_write() {
+        let ledger = state(&[("read", 1), ("written", 1), ("deleted", 1)]);
+        let mut after = state(&[("read", 1), ("written", 2)]);
+        after.insert(key(symbol("deleted")), None);
+        after.insert(key(symbol("looked for")), None);
+        let found = writes(&state(&[]), &after, |key| {
+            ledger.get(key).cloned().flatten()
+        });
+        let names: std::vec::Vec<_> = found.keys().cloned().collect();
+        assert_eq!(names.len(), 2);
+        assert!(names.contains(&key(symbol("written"))));
+        assert!(names.contains(&key(symbol("deleted"))));
     }
 
     #[test]
@@ -190,8 +223,13 @@ mod tests {
         let whole = writes(
             &start,
             &state(&[("same", 1), ("changed", 1), ("missing", 1)]),
+            nothing,
         );
-        let part = writes(&start, &state(&[("same", 1), ("changed", 2), ("extra", 1)]));
+        let part = writes(
+            &start,
+            &state(&[("same", 1), ("changed", 2), ("extra", 1)]),
+            nothing,
+        );
         let kinds: BTreeMap<String, Kind> = differences(&whole, &part)
             .into_iter()
             .map(|d| (describe(&d.key), d.kind))
