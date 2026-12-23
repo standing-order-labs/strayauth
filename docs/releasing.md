@@ -30,7 +30,8 @@ The crates in `crates/` and the specimens share one version. Before 1.0:
    and Windows, and prepares a draft release with checksums and the changelog section. Read the draft,
    then publish it.
 
-Publishing to crates.io has not been set up. Until it is, people install from the repository.
+Nothing is published to crates.io yet, so people install from the repository or from a release. The
+workflow already checks that both crates build from their packages.
 
 ## When a new soroban-sdk comes out
 

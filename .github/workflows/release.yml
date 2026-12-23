@@ -33,6 +33,9 @@ jobs:
           persist-credentials: false
       # No cache here: a release is built from the sources and the lock file alone.
       - run: cargo test --workspace --locked
+      - name: Check that both crates build from their packages
+        if: runner.os == 'Linux'
+        run: cargo package -p strayauth -p strayauth-cli --locked
       - run: cargo build -p strayauth-cli --release --locked
       - name: Check that the tag matches the version
         if: github.ref_type == 'tag'
