@@ -9,8 +9,10 @@ pub enum Verdict {
     Tied,
     /// The inner call was refused, for the reason given.
     Refused(String),
-    /// The inner call went through alone.
+    /// The inner call went through alone and every invariant still held.
     Detached,
+    /// The inner call went through alone and broke the named invariants.
+    Broken(std::vec::Vec<String>),
     /// This version cannot replay the entry.
     Skipped(Skip),
 }
@@ -52,11 +54,18 @@ pub struct Report {
 }
 
 impl Report {
-    /// Findings whose entry went through alone.
+    /// Findings whose entry went through alone, whether or not an invariant broke.
     pub fn detached(&self) -> impl Iterator<Item = &Finding> {
         self.findings
             .iter()
-            .filter(|f| f.verdict == Verdict::Detached)
+            .filter(|f| matches!(f.verdict, Verdict::Detached | Verdict::Broken(_)))
+    }
+
+    /// Findings that broke an invariant.
+    pub fn broken(&self) -> impl Iterator<Item = &Finding> {
+        self.findings
+            .iter()
+            .filter(|f| matches!(f.verdict, Verdict::Broken(_)))
     }
 
     /// Findings this version could not replay.

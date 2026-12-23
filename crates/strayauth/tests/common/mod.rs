@@ -44,3 +44,9 @@ pub fn tied(env: &Env, token: &Address) -> Address {
 pub fn balance(env: &Env, token: &Address, who: &Address) -> i128 {
     TokenClient::new(env, token).balance(who)
 }
+
+/// Tokens in the vault equal the shares it issued. Both vaults have the same `shares` function.
+pub fn backed(env: &Env, s: &Vault) -> bool {
+    let shares = vault_loose::VaultLooseClient::new(env, &s.vault).shares(&s.user);
+    balance(env, &s.token, &s.vault) == shares
+}

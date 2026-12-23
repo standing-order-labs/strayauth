@@ -13,6 +13,7 @@ use soroban_sdk::{
 
 type Setup<'a, S> = Box<dyn Fn(&Env) -> S + 'a>;
 type MakeCall<'a, S> = Box<dyn Fn(&Env, &S) -> Call + 'a>;
+type Rule<'a, S> = (String, Box<dyn Fn(&Env, &S) -> bool + 'a>);
 
 /// Why a probe could not produce a result.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,6 +23,9 @@ pub enum ProbeError {
     /// The call passes when every authorization is granted, but not with the signatures it asked
     /// for. On the network it would fail.
     NotEnforceable(String),
+    /// This invariant is already false before or after the ordinary call, so it says nothing
+    /// about replays.
+    InvariantNeverHeld(String),
     /// The call needs a signature this library cannot make.
     Unsupported(ScAddress, Unsupported),
 }
@@ -35,6 +39,9 @@ impl std::fmt::Display for ProbeError {
                     f,
                     "the call passes with mocked authorization but not with signatures: {why}"
                 )
+            }
+            Self::InvariantNeverHeld(name) => {
+                write!(f, "invariant `{name}` is false even without a replay")
             }
             Self::Unsupported(address, why) => {
                 write!(f, "cannot sign for {}: {why}", short(address))
@@ -52,6 +59,7 @@ impl std::error::Error for ProbeError {}
 pub struct Probe<'a, S> {
     setup: Setup<'a, S>,
     call: MakeCall<'a, S>,
+    invariants: std::vec::Vec<Rule<'a, S>>,
 }
 
 impl<'a, S> Probe<'a, S> {
@@ -60,7 +68,19 @@ impl<'a, S> Probe<'a, S> {
         Self {
             setup: Box::new(setup),
             call: Box::new(call),
+            invariants: std::vec::Vec::new(),
         }
+    }
+
+    /// Add something that must be true before the call, after the call, and after any part of the
+    /// call is submitted alone. For a vault: "tokens held equal shares issued".
+    pub fn invariant(
+        mut self,
+        name: impl Into<String>,
+        holds: impl Fn(&Env, &S) -> bool + 'a,
+    ) -> Self {
+        self.invariants.push((name.into(), Box::new(holds)));
+        self
     }
 
     /// Record the call, then submit every stray entry without it and report what happened.
@@ -83,14 +103,35 @@ impl<'a, S> Probe<'a, S> {
 
     /// Submit `root` alone, holding only the signature on `entry`.
     fn replay(&self, position: usize, entry: &Entry, root: &Call) -> Verdict {
-        let (env, _state) = self.fresh();
+        let (env, state) = self.fresh();
         if let Err(why) = can_sign(&env, &entry.authorizer) {
             return Verdict::Skipped(Skip::Authorizer(why));
         }
         enforce(&env, &[(position, entry)]);
-        match invoke(&env, root) {
-            Ok(_) => Verdict::Detached,
-            Err(why) => Verdict::Refused(why),
+        if let Err(why) = invoke(&env, root) {
+            return Verdict::Refused(why);
+        }
+        let broken = self.broken(&env, &state);
+        if broken.is_empty() {
+            Verdict::Detached
+        } else {
+            Verdict::Broken(broken)
+        }
+    }
+
+    /// Names of the invariants that are false now.
+    fn broken(&self, env: &Env, state: &S) -> std::vec::Vec<String> {
+        self.invariants
+            .iter()
+            .filter(|(_, holds)| !holds(env, state))
+            .map(|(name, _)| name.clone())
+            .collect()
+    }
+
+    fn check_invariants(&self, env: &Env, state: &S) -> Result<(), ProbeError> {
+        match self.broken(env, state).into_iter().next() {
+            Some(name) => Err(ProbeError::InvariantNeverHeld(name)),
+            None => Ok(()),
         }
     }
 
@@ -109,6 +150,7 @@ impl<'a, S> Probe<'a, S> {
     /// forgets `authorize_as_current_contract`. Replays on top of such a call would mean nothing.
     fn confirm(&self, entries: &[Entry]) -> Result<(), ProbeError> {
         let (env, state) = self.fresh();
+        self.check_invariants(&env, &state)?;
         let call = (self.call)(&env, &state);
         let mut signed = std::vec::Vec::new();
         let mut unsupported = None;
@@ -121,12 +163,11 @@ impl<'a, S> Probe<'a, S> {
             }
         }
         enforce(&env, &signed);
-        invoke(&env, &call)
-            .map(|_| ())
-            .map_err(|why| match unsupported {
-                Some((address, reason)) => ProbeError::Unsupported(address, reason),
-                None => ProbeError::NotEnforceable(why),
-            })
+        invoke(&env, &call).map_err(|why| match unsupported {
+            Some((address, reason)) => ProbeError::Unsupported(address, reason),
+            None => ProbeError::NotEnforceable(why),
+        })?;
+        self.check_invariants(&env, &state)
     }
 
     fn fresh(&self) -> (Env, S) {
