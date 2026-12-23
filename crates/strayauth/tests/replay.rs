@@ -2,6 +2,7 @@
 
 mod common;
 
+use soroban_sdk::xdr::{LedgerEntryData, ScVal};
 use soroban_sdk::{contract, contractimpl, testutils::Address as _, Address, Env, IntoVal};
 use strayauth::{Call, Probe, Verdict};
 
@@ -78,4 +79,33 @@ fn an_inner_call_that_checks_its_caller_is_refused() {
         "got {:?}",
         report.findings[0].verdict
     );
+}
+
+#[test]
+fn a_contract_deployed_by_the_call_closure_also_exists_during_replays() {
+    let probe = Probe::new(
+        |env| (Address::generate(env), env.register(rewards::Rewards, ())),
+        |env, (who, rewards)| {
+            let batcher = env.register(batcher::Batcher, ());
+            let claimers = soroban_sdk::vec![env, who.clone()];
+            Call::new(
+                env,
+                &batcher,
+                "claim_many",
+                (rewards, claimers).into_val(env),
+            )
+            .unwrap()
+        },
+    )
+    .watch("batcher deployed", |env, (_, _)| {
+        let snapshot = env.to_ledger_snapshot();
+        let deployed = snapshot.ledger_entries.iter().filter(|(_, (entry, _))| {
+            matches!(&entry.data, LedgerEntryData::ContractData(d)
+                if d.key == ScVal::LedgerKeyContractInstance)
+        });
+        deployed.count() as i128
+    });
+    let report = probe.run().unwrap();
+    let count = &report.findings[0].watched[0];
+    assert_eq!(count.detached, count.intended);
 }

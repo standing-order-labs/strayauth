@@ -78,6 +78,8 @@ struct Baseline {
 
 impl<'a, S> Probe<'a, S> {
     /// Describe the scenario. `setup` returns whatever `call` needs, such as addresses.
+    ///
+    /// Both closures run in every environment, so `call` may also deploy what it needs.
     pub fn new(setup: impl Fn(&Env) -> S + 'a, call: impl Fn(&Env, &S) -> Call + 'a) -> Self {
         Self {
             setup: Box::new(setup),
@@ -150,7 +152,7 @@ impl<'a, S> Probe<'a, S> {
     /// the verdict when the replay could not start or was refused.
     fn replay(&self, base: &Baseline, position: usize, root: &Call) -> Result<Finding, Verdict> {
         let entry = &base.entries[position];
-        let (env, state) = self.fresh();
+        let (env, state, call) = self.fresh();
         can_sign(&env, &entry.authorizer).map_err(|why| Verdict::Skipped(Skip::Authorizer(why)))?;
         env.ledger().with_mut(|ledger| {
             ledger.sequence_number = ledger.sequence_number.saturating_add(self.delay);
@@ -181,7 +183,7 @@ impl<'a, S> Probe<'a, S> {
                 .enumerate()
                 .collect::<std::vec::Vec<_>>(),
         );
-        let call_still_works = Some(invoke(&env, &base.call).is_ok());
+        let call_still_works = Some(invoke(&env, &call).is_ok());
         Ok(Finding {
             entry: entry.clone(),
             call_still_works,
@@ -223,8 +225,7 @@ impl<'a, S> Probe<'a, S> {
     }
 
     fn baseline(&self) -> Result<Baseline, ProbeError> {
-        let (env, state) = self.fresh();
-        let call = (self.call)(&env, &state);
+        let (env, _state, call) = self.fresh();
         env.mock_all_auths_allowing_non_root_auth();
         invoke(&env, &call).map_err(ProbeError::CallFailed)?;
         let entries = recorded(&env);
@@ -246,10 +247,9 @@ impl<'a, S> Probe<'a, S> {
         &self,
         entries: &[Entry],
     ) -> Result<(std::vec::Vec<i128>, std::vec::Vec<i128>), ProbeError> {
-        let (env, state) = self.fresh();
+        let (env, state, call) = self.fresh();
         self.check_invariants(&env, &state)?;
         let before = self.read(&env, &state);
-        let call = (self.call)(&env, &state);
         let mut signed = std::vec::Vec::new();
         let mut unsupported = None;
         for (position, entry) in entries.iter().enumerate() {
@@ -269,14 +269,15 @@ impl<'a, S> Probe<'a, S> {
         Ok((before, self.read(&env, &state)))
     }
 
-    fn fresh(&self) -> (Env, S) {
+    fn fresh(&self) -> (Env, S, Call) {
         let env = Env::new_with_config(EnvTestConfig {
             capture_snapshot_at_drop: false,
         });
         env.mock_all_auths();
         let state = (self.setup)(&env);
+        let call = (self.call)(&env, &state);
         env.set_auths(&[]);
-        (env, state)
+        (env, state, call)
     }
 }
 
