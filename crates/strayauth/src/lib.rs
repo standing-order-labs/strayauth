@@ -1,0 +1,9 @@
+//! Test whether part of a signed Soroban call can be submitted on its own.
+//!
+//! A Soroban authorization entry names a *root* call. When that root is not the call the user
+//! meant to make, whoever holds the signed entry can submit the root alone. This crate finds
+//! those entries and replays them.
+
+pub mod call;
+
+pub use call::Call;
