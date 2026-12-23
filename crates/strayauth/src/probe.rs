@@ -2,7 +2,8 @@
 
 use crate::{
     enforce::{can_sign, enforce},
-    Call, Entry, Unsupported,
+    report::{Finding, Report, Skip, Verdict},
+    Call, Entry, Tie, Unsupported,
 };
 use soroban_sdk::{
     testutils::EnvTestConfig,
@@ -59,6 +60,37 @@ impl<'a, S> Probe<'a, S> {
         Self {
             setup: Box::new(setup),
             call: Box::new(call),
+        }
+    }
+
+    /// Record the call, then submit every stray entry without it and report what happened.
+    pub fn run(&self) -> Result<Report, ProbeError> {
+        let (call, entries) = self.record()?;
+        let findings = entries
+            .iter()
+            .enumerate()
+            .map(|(position, entry)| Finding {
+                entry: entry.clone(),
+                verdict: match (entry.tie(&call), entry.root()) {
+                    (Tie::Tied, _) => Verdict::Tied,
+                    (Tie::Stray, Some(root)) => self.replay(position, entry, &root),
+                    (Tie::Creation, _) | (Tie::Stray, None) => Verdict::Skipped(Skip::Creation),
+                },
+            })
+            .collect();
+        Ok(Report { call, findings })
+    }
+
+    /// Submit `root` alone, holding only the signature on `entry`.
+    fn replay(&self, position: usize, entry: &Entry, root: &Call) -> Verdict {
+        let (env, _state) = self.fresh();
+        if let Err(why) = can_sign(&env, &entry.authorizer) {
+            return Verdict::Skipped(Skip::Authorizer(why));
+        }
+        enforce(&env, &[(position, entry)]);
+        match invoke(&env, root) {
+            Ok(_) => Verdict::Detached,
+            Err(why) => Verdict::Refused(why),
         }
     }
 

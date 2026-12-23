@@ -8,8 +8,10 @@ pub mod call;
 pub mod enforce;
 pub mod entry;
 pub mod probe;
+pub mod report;
 
 pub use call::Call;
 pub use enforce::Unsupported;
 pub use entry::{Entry, Tie};
 pub use probe::{Probe, ProbeError};
+pub use report::{Finding, Report, Skip, Verdict};
