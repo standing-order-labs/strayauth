@@ -39,6 +39,9 @@ enum Command {
         /// The transaction as base64 XDR. Reads standard input when left out.
         #[arg(long)]
         tx: Option<String>,
+        /// Submit detached parts this many ledgers from now instead of at once.
+        #[arg(long, default_value_t = 0, value_name = "LEDGERS")]
+        later: u32,
     },
 }
 
@@ -62,9 +65,9 @@ fn run(args: Args) -> Result<bool, Box<dyn std::error::Error>> {
             print!("{}", entries::text(&tx, &attached));
             Ok(attached.iter().any(entries::Attached::is_exposed))
         }
-        Command::Replay { rpc_url, tx } => {
+        Command::Replay { rpc_url, tx, later } => {
             let tx = tx::decode(&input(tx)?)?;
-            let report = replay::run(rpc::Http::new(&rpc_url), &tx)?;
+            let report = replay::run(rpc::Http::new(&rpc_url), &tx, later)?;
             print!("{}", replay::text(&tx, &report));
             let found = report.detached().count() > 0;
             if !found && report.skipped().count() > 0 {

@@ -66,7 +66,13 @@ impl<T: Transport> SnapshotSource for Remote<T> {
 }
 
 /// Probe the call in `tx` against the network behind `rpc`.
-pub fn run(rpc: impl Transport + 'static, tx: &ContractTx) -> Result<Report, ReplayError> {
+///
+/// Detached parts are submitted `later` ledgers after the current one.
+pub fn run(
+    rpc: impl Transport + 'static,
+    tx: &ContractTx,
+    later: u32,
+) -> Result<Report, ReplayError> {
     let env = Env::default();
     let sha256 = |bytes: &[u8]| {
         env.crypto()
@@ -82,6 +88,7 @@ pub fn run(rpc: impl Transport + 'static, tx: &ContractTx) -> Result<Report, Rep
     let call = tx.call.clone();
     let outcome = Probe::new(|_| (), move |_, _| call.clone())
         .on_source(remote.clone(), info)
+        .later(later)
         .run();
     // A failed lookup looks like missing state to the host. Report it as what it is, so a
     // network problem can never turn into a clean result.
@@ -187,7 +194,7 @@ mod tests {
     fn finds_the_stray_transfer_of_a_wasm_vault() {
         let (server, tx) = server(u32::MAX);
         let lookups = server.lookups.clone();
-        let report = run(server, &tx).unwrap();
+        let report = run(server, &tx, 0).unwrap();
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].verdict, Verdict::Detached);
         let differences = &report.findings[0].differences;
@@ -209,15 +216,22 @@ mod tests {
     fn a_failing_server_is_never_a_clean_result() {
         let (probe, tx) = server(u32::MAX);
         let lookups = probe.lookups.clone();
-        run(probe, &tx).unwrap();
+        run(probe, &tx, 0).unwrap();
         for fail_after in 0..lookups.get() {
             let (server, tx) = server(fail_after);
-            let error = run(server, &tx).unwrap_err();
+            let error = run(server, &tx, 0).unwrap_err();
             assert!(
                 matches!(error, ReplayError::Rpc(_)),
                 "after {fail_after}: {error:?}"
             );
         }
+    }
+
+    #[test]
+    fn a_delay_does_not_change_the_verdict_when_nothing_expires() {
+        let (server, tx) = server(u32::MAX);
+        let report = run(server, &tx, 100).unwrap();
+        assert_eq!(report.findings[0].verdict, Verdict::Detached);
     }
 
     #[test]
@@ -227,7 +241,7 @@ mod tests {
         args.args = vec![].try_into().unwrap();
         tx.call = Call::from(args);
         assert!(matches!(
-            run(server, &tx),
+            run(server, &tx, 0),
             Err(ReplayError::Probe(ProbeError::CallFailed(_)))
         ));
     }
@@ -235,7 +249,7 @@ mod tests {
     #[test]
     fn a_source_that_signs_its_own_transaction_gets_a_note() {
         let (server, mut tx) = server(u32::MAX);
-        let report = run(server, &tx).unwrap();
+        let report = run(server, &tx, 0).unwrap();
         tx.source = report.findings[0].entry.authorizer.clone();
         assert!(text(&tx, &report).contains("note:"));
     }
