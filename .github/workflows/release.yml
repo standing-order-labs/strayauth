@@ -1,0 +1,79 @@
+name: Release
+
+# A tag builds the programs and prepares a draft release. A person reads the draft and publishes it.
+# Run by hand, it only builds, which shows that a release would work.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            program: strayauth
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            program: strayauth.exe
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No cache here: a release is built from the sources and the lock file alone.
+      - run: cargo test --workspace --locked
+      - name: Check that both crates build from their packages
+        if: runner.os == 'Linux'
+        run: cargo package -p strayauth -p strayauth-cli --locked
+      - run: cargo build -p strayauth-cli --release --locked
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        run: |
+          version="$(./target/release/strayauth --version | cut -d' ' -f2)"
+          test "v$version" = "$GITHUB_REF_NAME"
+      - name: Pack
+        run: |
+          mkdir "strayauth-${{ matrix.target }}"
+          cp "target/release/${{ matrix.program }}" LICENSE README.md "strayauth-${{ matrix.target }}/"
+          tar -czf "strayauth-${{ matrix.target }}.tar.gz" "strayauth-${{ matrix.target }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: strayauth-${{ matrix.target }}
+          path: strayauth-${{ matrix.target }}.tar.gz
+          if-no-files-found: error
+
+  draft:
+    name: Draft the release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > notes.md
+          (cd dist && sha256sum -- *.tar.gz > SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+            --title "strayauth ${GITHUB_REF_NAME#v}" --notes-file notes.md dist/*

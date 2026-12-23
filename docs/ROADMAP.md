@@ -10,7 +10,7 @@ means that nobody has promised it.
 - Classic accounts with real signature checks.
 - Replays after a delay, and after earlier stray entries.
 - A command line that checks a transaction against live state.
-- Eight specimens and a testnet demo.
+- Ten specimens and a testnet demo.
 
 ## 2. More signers (next)
 

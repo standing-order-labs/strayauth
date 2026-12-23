@@ -6,6 +6,9 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 repository.workspace = true
+readme = "../../README.md"
+keywords = ["soroban", "stellar", "authorization", "testing", "security"]
+categories = ["development-tools::testing"]
 
 [lints]
 workspace = true
@@ -24,4 +27,6 @@ checkout-loose = { path = "../../contracts/checkout-loose" }
 checkout-tied = { path = "../../contracts/checkout-tied" }
 rewards = { path = "../../contracts/rewards" }
 swap-loose = { path = "../../contracts/swap-loose" }
+plan-loose = { path = "../../contracts/plan-loose" }
+plan-tied = { path = "../../contracts/plan-tied" }
 swap-tied = { path = "../../contracts/swap-tied" }

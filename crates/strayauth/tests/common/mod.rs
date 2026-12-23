@@ -16,7 +16,7 @@ pub struct Vault {
     pub vault: Address,
 }
 
-fn vault(env: &Env, register: fn(&Env, &Address) -> Address) -> Vault {
+pub fn vault(env: &Env, register: fn(&Env, &Address) -> Address) -> Vault {
     let user = Address::generate(env);
     let token = env
         .register_stellar_asset_contract_v2(Address::generate(env))

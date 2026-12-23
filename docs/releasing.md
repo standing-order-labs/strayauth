@@ -17,7 +17,8 @@ The crates in `crates/` and the specimens share one version. Before 1.0:
 2. Run the demo on testnet and update [the record](deployments/testnet.md).
 3. Move the entries under "Unreleased" in the [changelog](../CHANGELOG.md) to the new version, with the
    date. Set the version in `Cargo.toml` and in `crates/strayauth-cli/Cargo.toml`.
-4. Open a pull request with that change alone, and merge it when CI is green.
+4. Run the Release workflow by hand on that branch. It builds the programs and publishes nothing.
+   Open a pull request with that change alone, and merge it when CI is green.
 5. Tag the merge commit and push the tag:
 
    ```sh
@@ -25,9 +26,12 @@ The crates in `crates/` and the specimens share one version. Before 1.0:
    git push origin v0.1.0
    ```
 
-6. Create a GitHub release from the tag, with the changelog section as its text.
+6. The tag starts the [Release workflow](../.github/workflows/release.yml). It tests, builds for Linux
+   and Windows, and prepares a draft release with checksums and the changelog section. Read the draft,
+   then publish it.
 
-Publishing to crates.io has not been set up. Until it is, people install from the repository.
+Nothing is published to crates.io yet, so people install from the repository or from a release. The
+workflow already checks that both crates build from their packages.
 
 ## When a new soroban-sdk comes out
 

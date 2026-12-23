@@ -8,6 +8,10 @@ updates:
       # Pinned exactly, and raised by hand as docs/releasing.md describes.
       - dependency-name: soroban-sdk
       - dependency-name: soroban-ledger-snapshot
+      # The Soroban host uses version 2. A newer major version here would add a second copy, and the
+      # test signatures would no longer come from the library that checks them.
+      - dependency-name: ed25519-dalek
+        update-types: ["version-update:semver-major"]
     groups:
       cargo:
         patterns: ["*"]
