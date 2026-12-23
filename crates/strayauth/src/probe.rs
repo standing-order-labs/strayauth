@@ -15,7 +15,15 @@ use soroban_sdk::{
 /// Roughly how many seconds pass between two ledgers.
 const SECONDS_PER_LEDGER: u64 = 5;
 
-use std::rc::Rc;
+/// What one call may use, a little more than the network allows. It is there to stop a contract
+/// that never ends, not to judge whether a call fits.
+const MAX_INSTRUCTIONS: u64 = 500_000_000;
+const MAX_MEMORY: u64 = 200_000_000;
+
+use std::{
+    panic::{catch_unwind, AssertUnwindSafe},
+    rc::Rc,
+};
 
 type Submitter<'a, S> = Box<dyn Fn(&S) -> Address + 'a>;
 type Setup<'a, S> = Box<dyn Fn(&Env) -> S + 'a>;
@@ -211,7 +219,10 @@ impl<'a, S> Probe<'a, S> {
                         true => Err(Verdict::Refused(why.clone())),
                         false => self.replay(base, position, &root, &earlier),
                     };
-                    retry.unwrap_or_else(|_| without_replay(Verdict::Refused(why)))
+                    retry.unwrap_or_else(|verdict| match verdict {
+                        Verdict::Skipped(_) => without_replay(verdict),
+                        _ => without_replay(Verdict::Refused(why)),
+                    })
                 }
                 Err(verdict) => without_replay(verdict),
             },
@@ -254,14 +265,19 @@ impl<'a, S> Probe<'a, S> {
         let start = state::read(&env);
         let mut after = std::vec::Vec::new();
         for (index, call) in earlier {
-            if invoke(&env, call).is_ok() {
-                after.push(*index);
+            match invoke(&env, call) {
+                Ok(_) => after.push(*index),
+                Err(Failure::Refused(_)) => {}
+                Err(Failure::Exhausted) => return Err(Verdict::Skipped(Skip::Exhausted)),
             }
             // The host uses up its list of entries with every call, so hand them over again.
             // Nonces that were spent stay spent.
             enforce(&env, &held);
         }
-        invoke(&env, root).map_err(Verdict::Refused)?;
+        invoke(&env, root).map_err(|why| match why {
+            Failure::Refused(why) => Verdict::Refused(why),
+            Failure::Exhausted => Verdict::Skipped(Skip::Exhausted),
+        })?;
         let writes = self.writes(&start, &env);
         let broken = self.broken(&env, &state);
         let watched = self
@@ -339,7 +355,7 @@ impl<'a, S> Probe<'a, S> {
     fn baseline(&self) -> Result<Baseline, ProbeError> {
         let (env, _state, call) = self.fresh();
         env.mock_all_auths_allowing_non_root_auth();
-        invoke(&env, &call).map_err(ProbeError::CallFailed)?;
+        invoke(&env, &call).map_err(|why| ProbeError::CallFailed(why.to_string()))?;
         let entries = recorded(&env);
         self.confirm(call, entries)
     }
@@ -366,7 +382,7 @@ impl<'a, S> Probe<'a, S> {
         let start = state::read(&env);
         invoke(&env, &call).map_err(|why| match unsupported {
             Some((address, reason)) => ProbeError::Unsupported(address, reason),
-            None => ProbeError::NotEnforceable(why),
+            None => ProbeError::NotEnforceable(why.to_string()),
         })?;
         self.check_invariants(&env, &state)?;
         let after = self.read(&env, &state);
@@ -397,6 +413,9 @@ impl<'a, S> Probe<'a, S> {
                 env
             }
         };
+        // Over the network's limits the SDK panics, which would end the program instead of the
+        // probe. `invoke` sets a budget that ends in an ordinary error.
+        env.cost_estimate().disable_resource_limits();
         env.mock_all_auths();
         let state = (self.setup)(&env);
         let call = (self.call)(&env, &state);
@@ -415,8 +434,40 @@ fn recorded(env: &Env) -> std::vec::Vec<Entry> {
         .collect()
 }
 
-/// Make `call` and turn any failure into a short description.
-pub(crate) fn invoke(env: &Env, call: &Call) -> Result<ScVal, String> {
+/// Why a call did not go through.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Failure {
+    /// The contract or the host said no.
+    Refused(String),
+    /// The call ran out of its budget, so nobody knows what it would have done.
+    Exhausted,
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Refused(why) => f.write_str(why),
+            Self::Exhausted => f.write_str("the call ran out of its budget"),
+        }
+    }
+}
+
+/// Make `call` within a fixed budget.
+pub(crate) fn invoke(env: &Env, call: &Call) -> Result<ScVal, Failure> {
+    env.cost_estimate()
+        .budget()
+        .reset_limits(MAX_INSTRUCTIONS, MAX_MEMORY);
+    // The host panics when a call runs out of budget, even through `try_invoke_contract`. Every
+    // other failure comes back as an error. After a panic the environment is not used again.
+    let outcome = catch_unwind(AssertUnwindSafe(|| attempt(env, call)));
+    let outcome = outcome.map_err(|_| Failure::Exhausted)?;
+    // Setup, invariants and watched numbers belong to the caller and are not limited.
+    env.cost_estimate().budget().reset_unlimited();
+    outcome.map_err(Failure::Refused)
+}
+
+/// Make `call` and turn any error into a short description.
+fn attempt(env: &Env, call: &Call) -> Result<ScVal, String> {
     let (contract, function, args) = call
         .to_host(env)
         .ok_or_else(|| "the call cannot be rebuilt in the host".to_string())?;

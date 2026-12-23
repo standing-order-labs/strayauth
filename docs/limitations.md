@@ -32,4 +32,8 @@ copy mixes two ledgers. Run the check again if a result looks odd.
 **Test host and network.** Replays use the SDK's test host. One pair of contracts has been compared
 with testnet, on 2026-12-23. See the [testnet record](deployments/testnet.md).
 
+**Resource limits.** A probe allows each call slightly more instructions than the network does, and
+ignores the network's other limits. Your ordinary tests check those. A replay that uses up its budget
+is `Skipped`.
+
 **No audit.** Nobody outside the project has reviewed this code.

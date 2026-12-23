@@ -27,6 +27,8 @@ pub enum Skip {
     Creation,
     /// The authorizer cannot be given a test signature.
     Authorizer(Unsupported),
+    /// The inner call used more instructions or memory than a probe allows.
+    Exhausted,
 }
 
 impl std::fmt::Display for Skip {
@@ -34,6 +36,7 @@ impl std::fmt::Display for Skip {
         match self {
             Self::Creation => f.write_str("the entry authorizes a contract creation"),
             Self::Authorizer(why) => why.fmt(f),
+            Self::Exhausted => f.write_str("the inner call ran out of its budget"),
         }
     }
 }
