@@ -113,6 +113,32 @@ impl Report {
         );
     }
 
+    /// Like [`assert_no_stray_auth`](Self::assert_no_stray_auth), except that entries starting
+    /// at one of these functions may be stray. Use it to record a decision, such as a batch whose
+    /// parts are meant to work alone. A broken invariant still fails.
+    #[track_caller]
+    pub fn assert_no_stray_auth_except(&self, functions: &[&str]) {
+        let bad = self.unexpected(functions).count() + self.skipped().count();
+        assert!(
+            bad == 0,
+            "{bad} authorization(s) not shown to be tied to the call\n{self}"
+        );
+    }
+
+    /// Detached findings, leaving out unbroken ones that start at one of these functions.
+    pub fn unexpected<'r>(
+        &'r self,
+        functions: &'r [&'r str],
+    ) -> impl Iterator<Item = &'r Finding> + 'r {
+        self.detached().filter(move |finding| {
+            let named = finding
+                .entry
+                .root()
+                .is_some_and(|root| functions.contains(&root.function().as_str()));
+            !named || matches!(finding.verdict, Verdict::Broken(_))
+        })
+    }
+
     /// Fail the test if a detached call breaks an invariant. Harmless detached calls pass.
     ///
     /// Also fails when an entry could not be replayed. Without any
