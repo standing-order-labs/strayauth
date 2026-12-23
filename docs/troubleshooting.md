@@ -29,8 +29,12 @@ same version. This release needs 30.1.0.
 **`this is not a base64 transaction envelope`.** Pass the whole envelope, not its hash. Use
 `--build-only` with `stellar contract invoke`.
 
-**`RPC: getLedgerEntries failed: HTTP status 429`.** The server limits requests. Wait, or use another
-server.
+**`RPC: getLedgerEntries failed: HTTP status 429`.** The server limits requests, and was still busy
+after four attempts. Wait, or use another server.
+
+**`the network runs protocol 31, and this version of strayauth knows the rules up to protocol 30`.** The
+network was upgraded, and its rules may have changed. Update strayauth. If there is no newer version,
+open an issue.
 
 **`the call under test failed` for a call that works in your app.** The call may depend on the ledger
 time or on state that has changed. Build the transaction again.

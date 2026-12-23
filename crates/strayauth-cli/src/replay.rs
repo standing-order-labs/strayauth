@@ -5,7 +5,7 @@ use crate::{
     tx::ContractTx,
 };
 use soroban_sdk::{
-    testutils::{HostError, SnapshotSource},
+    testutils::{HostError, Ledger as _, SnapshotSource},
     xdr::{LedgerEntry, LedgerKey, ScAddress},
     Address, Bytes, Env,
 };
@@ -17,6 +17,11 @@ use strayauth::{Probe, ProbeError, Report};
 pub enum ReplayError {
     Rpc(RpcError),
     Probe(ProbeError),
+    /// The network runs a newer protocol than the host inside this program.
+    Protocol {
+        network: u32,
+        supported: u32,
+    },
 }
 
 impl std::fmt::Display for ReplayError {
@@ -24,6 +29,11 @@ impl std::fmt::Display for ReplayError {
         match self {
             Self::Rpc(error) => error.fmt(f),
             Self::Probe(error) => error.fmt(f),
+            Self::Protocol { network, supported } => write!(
+                f,
+                "the network runs protocol {network}, and this version of strayauth knows the \
+                 rules up to protocol {supported}. Update strayauth"
+            ),
         }
     }
 }
@@ -82,6 +92,13 @@ pub fn run(
             .to_array()
     };
     let info = rpc::ledger_info(&rpc, sha256).map_err(ReplayError::Rpc)?;
+    let supported = env.ledger().get().protocol_version;
+    if info.protocol_version > supported {
+        return Err(ReplayError::Protocol {
+            network: info.protocol_version,
+            supported,
+        });
+    }
     let remote = Rc::new(Remote {
         rpc,
         cache: RefCell::default(),
@@ -251,6 +268,19 @@ mod tests {
         let (server, tx) = server(u32::MAX);
         let report = run(server, &tx, 100, &[]).unwrap();
         assert_eq!(report.findings[0].verdict, Verdict::Detached);
+    }
+
+    #[test]
+    fn a_newer_protocol_is_an_error_that_says_what_to_do() {
+        let (mut server, tx) = server(u32::MAX);
+        let lookups = server.lookups.clone();
+        let supported = server.ledger.protocol_version;
+        server.ledger.protocol_version += 1;
+        let error = run(server, &tx, 0, &[]).unwrap_err();
+        let network = supported + 1;
+        assert_eq!(error, ReplayError::Protocol { network, supported });
+        assert!(error.to_string().contains("Update strayauth"));
+        assert_eq!(lookups.get(), 0, "no ledger entry is needed to know this");
     }
 
     #[test]
