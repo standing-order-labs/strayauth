@@ -2,7 +2,7 @@
 
 use crate::{
     enforce::{can_sign, enforce},
-    report::{Finding, Report, Skip, Verdict},
+    report::{Finding, Report, Skip, Verdict, Watched},
     Call, Entry, Tie, Unsupported,
 };
 use soroban_sdk::{
@@ -13,6 +13,7 @@ use soroban_sdk::{
 
 type Setup<'a, S> = Box<dyn Fn(&Env) -> S + 'a>;
 type MakeCall<'a, S> = Box<dyn Fn(&Env, &S) -> Call + 'a>;
+type Number<'a, S> = (String, Box<dyn Fn(&Env, &S) -> i128 + 'a>);
 type Rule<'a, S> = (String, Box<dyn Fn(&Env, &S) -> bool + 'a>);
 
 /// Why a probe could not produce a result.
@@ -60,6 +61,15 @@ pub struct Probe<'a, S> {
     setup: Setup<'a, S>,
     call: MakeCall<'a, S>,
     invariants: std::vec::Vec<Rule<'a, S>>,
+    numbers: std::vec::Vec<Number<'a, S>>,
+}
+
+/// What an ordinary, fully signed run of the call looked like.
+struct Baseline {
+    call: Call,
+    entries: std::vec::Vec<Entry>,
+    before: std::vec::Vec<i128>,
+    after: std::vec::Vec<i128>,
 }
 
 impl<'a, S> Probe<'a, S> {
@@ -69,7 +79,14 @@ impl<'a, S> Probe<'a, S> {
             setup: Box::new(setup),
             call: Box::new(call),
             invariants: std::vec::Vec::new(),
+            numbers: std::vec::Vec::new(),
         }
+    }
+
+    /// Report a number, such as a balance, before the call, after it, and after a replay.
+    pub fn watch(mut self, name: impl Into<String>, read: impl Fn(&Env, &S) -> i128 + 'a) -> Self {
+        self.numbers.push((name.into(), Box::new(read)));
+        self
     }
 
     /// Add something that must be true before the call, after the call, and after any part of the
@@ -85,38 +102,71 @@ impl<'a, S> Probe<'a, S> {
 
     /// Record the call, then submit every stray entry without it and report what happened.
     pub fn run(&self) -> Result<Report, ProbeError> {
-        let (call, entries) = self.record()?;
-        let findings = entries
-            .iter()
-            .enumerate()
-            .map(|(position, entry)| Finding {
-                entry: entry.clone(),
-                verdict: match (entry.tie(&call), entry.root()) {
-                    (Tie::Tied, _) => Verdict::Tied,
-                    (Tie::Stray, Some(root)) => self.replay(position, entry, &root),
-                    (Tie::Creation, _) | (Tie::Stray, None) => Verdict::Skipped(Skip::Creation),
-                },
-            })
+        let base = self.baseline()?;
+        let findings = (0..base.entries.len())
+            .map(|p| self.examine(&base, p))
             .collect();
-        Ok(Report { call, findings })
+        Ok(Report {
+            call: base.call,
+            findings,
+        })
     }
 
-    /// Submit `root` alone, holding only the signature on `entry`.
-    fn replay(&self, position: usize, entry: &Entry, root: &Call) -> Verdict {
+    fn examine(&self, base: &Baseline, position: usize) -> Finding {
+        let entry = &base.entries[position];
+        let without_replay = |verdict| Finding {
+            entry: entry.clone(),
+            verdict,
+            watched: std::vec::Vec::new(),
+        };
+        match (entry.tie(&base.call), entry.root()) {
+            (Tie::Tied, _) => without_replay(Verdict::Tied),
+            (Tie::Stray, Some(root)) => match self.replay(base, position, &root) {
+                Ok(finding) => finding,
+                Err(verdict) => without_replay(verdict),
+            },
+            (Tie::Creation, _) | (Tie::Stray, None) => {
+                without_replay(Verdict::Skipped(Skip::Creation))
+            }
+        }
+    }
+
+    /// Submit `root` alone, holding only the signature on the entry at `position`. The error is
+    /// the verdict when the replay could not start or was refused.
+    fn replay(&self, base: &Baseline, position: usize, root: &Call) -> Result<Finding, Verdict> {
+        let entry = &base.entries[position];
         let (env, state) = self.fresh();
-        if let Err(why) = can_sign(&env, &entry.authorizer) {
-            return Verdict::Skipped(Skip::Authorizer(why));
-        }
+        can_sign(&env, &entry.authorizer).map_err(|why| Verdict::Skipped(Skip::Authorizer(why)))?;
         enforce(&env, &[(position, entry)]);
-        if let Err(why) = invoke(&env, root) {
-            return Verdict::Refused(why);
-        }
+        invoke(&env, root).map_err(Verdict::Refused)?;
         let broken = self.broken(&env, &state);
-        if broken.is_empty() {
-            Verdict::Detached
-        } else {
-            Verdict::Broken(broken)
-        }
+        let watched = self
+            .read(&env, &state)
+            .into_iter()
+            .enumerate()
+            .map(|(i, detached)| Watched {
+                name: self.numbers[i].0.clone(),
+                before: base.before[i],
+                intended: base.after[i],
+                detached,
+            })
+            .collect();
+        Ok(Finding {
+            entry: entry.clone(),
+            verdict: if broken.is_empty() {
+                Verdict::Detached
+            } else {
+                Verdict::Broken(broken)
+            },
+            watched,
+        })
+    }
+
+    fn read(&self, env: &Env, state: &S) -> std::vec::Vec<i128> {
+        self.numbers
+            .iter()
+            .map(|(_, read)| read(env, state))
+            .collect()
     }
 
     /// Names of the invariants that are false now.
@@ -137,20 +187,36 @@ impl<'a, S> Probe<'a, S> {
 
     /// Find the entries the call needs, then confirm the call works when only those are signed.
     pub fn record(&self) -> Result<(Call, std::vec::Vec<Entry>), ProbeError> {
+        self.baseline().map(|base| (base.call, base.entries))
+    }
+
+    fn baseline(&self) -> Result<Baseline, ProbeError> {
         let (env, state) = self.fresh();
         let call = (self.call)(&env, &state);
         env.mock_all_auths_allowing_non_root_auth();
         invoke(&env, &call).map_err(ProbeError::CallFailed)?;
         let entries = recorded(&env);
-        self.confirm(&entries)?;
-        Ok((call, entries))
+        let (before, after) = self.confirm(&entries)?;
+        Ok(Baseline {
+            call,
+            entries,
+            before,
+            after,
+        })
     }
 
     /// Granting everything hides mistakes that the network would refuse, such as a contract that
     /// forgets `authorize_as_current_contract`. Replays on top of such a call would mean nothing.
-    fn confirm(&self, entries: &[Entry]) -> Result<(), ProbeError> {
+    ///
+    /// Returns the watched numbers before and after.
+    #[allow(clippy::type_complexity)]
+    fn confirm(
+        &self,
+        entries: &[Entry],
+    ) -> Result<(std::vec::Vec<i128>, std::vec::Vec<i128>), ProbeError> {
         let (env, state) = self.fresh();
         self.check_invariants(&env, &state)?;
+        let before = self.read(&env, &state);
         let call = (self.call)(&env, &state);
         let mut signed = std::vec::Vec::new();
         let mut unsupported = None;
@@ -167,7 +233,8 @@ impl<'a, S> Probe<'a, S> {
             Some((address, reason)) => ProbeError::Unsupported(address, reason),
             None => ProbeError::NotEnforceable(why),
         })?;
-        self.check_invariants(&env, &state)
+        self.check_invariants(&env, &state)?;
+        Ok((before, self.read(&env, &state)))
     }
 
     fn fresh(&self) -> (Env, S) {

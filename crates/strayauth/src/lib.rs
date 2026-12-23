@@ -14,4 +14,4 @@ pub use call::Call;
 pub use enforce::Unsupported;
 pub use entry::{Entry, Tie};
 pub use probe::{Probe, ProbeError};
-pub use report::{Finding, Report, Skip, Verdict};
+pub use report::{Finding, Report, Skip, Verdict, Watched};

@@ -35,6 +35,19 @@ impl std::fmt::Display for Skip {
     }
 }
 
+/// One watched number at three moments.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Watched {
+    /// The name given to [`Probe::watch`](crate::Probe::watch).
+    pub name: String,
+    /// Before anything happened.
+    pub before: i128,
+    /// After the call the user meant to make.
+    pub intended: i128,
+    /// After the inner call was submitted alone.
+    pub detached: i128,
+}
+
 /// The result for one authorization entry.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finding {
@@ -42,6 +55,8 @@ pub struct Finding {
     pub entry: Entry,
     /// What happened to it.
     pub verdict: Verdict,
+    /// Watched numbers. Empty unless the inner call went through.
+    pub watched: std::vec::Vec<Watched>,
 }
 
 /// Everything a probe learned about one call.
