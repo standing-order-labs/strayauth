@@ -15,3 +15,5 @@ soroban-sdk = { workspace = true, features = ["testutils"] }
 
 [dev-dependencies]
 proptest = { workspace = true }
+vault-loose = { path = "../../contracts/vault-loose" }
+vault-tied = { path = "../../contracts/vault-tied" }

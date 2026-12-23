@@ -1,0 +1,100 @@
+//! Run a call in the Soroban test host and look at what it asks people to sign.
+
+use crate::{Call, Entry};
+use soroban_sdk::{
+    testutils::EnvTestConfig,
+    xdr::{ScAddress, ScVal},
+    Env, Error, InvokeError, TryFromVal, Val,
+};
+
+type Setup<'a, S> = Box<dyn Fn(&Env) -> S + 'a>;
+type MakeCall<'a, S> = Box<dyn Fn(&Env, &S) -> Call + 'a>;
+
+/// Why a probe could not produce a result.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProbeError {
+    /// The call failed even with every authorization granted, so there is nothing to test.
+    CallFailed(String),
+}
+
+impl std::fmt::Display for ProbeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::CallFailed(why) => write!(f, "the call under test failed: {why}"),
+        }
+    }
+}
+
+impl std::error::Error for ProbeError {}
+
+/// A repeatable scenario: how to set up the ledger, and which call the user makes.
+///
+/// `setup` runs once for every replay, each time in a new environment. It must do the same thing
+/// every time.
+pub struct Probe<'a, S> {
+    setup: Setup<'a, S>,
+    call: MakeCall<'a, S>,
+}
+
+impl<'a, S> Probe<'a, S> {
+    /// Describe the scenario. `setup` returns whatever `call` needs, such as addresses.
+    pub fn new(setup: impl Fn(&Env) -> S + 'a, call: impl Fn(&Env, &S) -> Call + 'a) -> Self {
+        Self {
+            setup: Box::new(setup),
+            call: Box::new(call),
+        }
+    }
+
+    /// Make the call with every authorization granted, and return the entries it needed.
+    pub fn record(&self) -> Result<(Call, std::vec::Vec<Entry>), ProbeError> {
+        let (env, state) = self.fresh();
+        let call = (self.call)(&env, &state);
+        env.mock_all_auths_allowing_non_root_auth();
+        invoke(&env, &call).map_err(ProbeError::CallFailed)?;
+        let entries = recorded(&env);
+        Ok((call, entries))
+    }
+
+    fn fresh(&self) -> (Env, S) {
+        let env = Env::new_with_config(EnvTestConfig {
+            capture_snapshot_at_drop: false,
+        });
+        env.mock_all_auths();
+        let state = (self.setup)(&env);
+        env.set_auths(&[]);
+        (env, state)
+    }
+}
+
+fn recorded(env: &Env) -> std::vec::Vec<Entry> {
+    let last = env.to_snapshot().auth.0.pop().unwrap_or_default();
+    last.into_iter()
+        .map(|(authorizer, invocation)| Entry {
+            authorizer,
+            invocation,
+        })
+        .collect()
+}
+
+/// Make `call` and turn any failure into a short description.
+pub(crate) fn invoke(env: &Env, call: &Call) -> Result<ScVal, String> {
+    let (contract, function, args) = call
+        .to_host(env)
+        .ok_or_else(|| "the call cannot be rebuilt in the host".to_string())?;
+    match env.try_invoke_contract::<Val, Error>(&contract, &function, args) {
+        Ok(Ok(value)) => Ok(ScVal::try_from_val(env, &value).unwrap_or(ScVal::Void)),
+        Ok(Err(_)) => Err("the result could not be read".to_string()),
+        Err(Ok(error)) => Err(format!("{error:?}")),
+        Err(Err(InvokeError::Contract(code))) => Err(format!("Error(Contract, #{code})")),
+        Err(Err(InvokeError::Abort)) => Err("the host aborted the call".to_string()),
+    }
+}
+
+/// Short form of an address for reports: the first and last four characters.
+pub(crate) fn short(address: &ScAddress) -> String {
+    let full = address.to_string();
+    match (full.get(..4), full.get(full.len().saturating_sub(4)..)) {
+        (Some(head), Some(tail)) if full.len() > 8 => format!("{head}…{tail}"),
+        _ => full,
+    }
+}

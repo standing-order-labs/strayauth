@@ -6,6 +6,8 @@
 
 pub mod call;
 pub mod entry;
+pub mod probe;
 
 pub use call::Call;
 pub use entry::{Entry, Tie};
+pub use probe::{Probe, ProbeError};
