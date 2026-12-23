@@ -91,3 +91,71 @@ fn signature_value(public: &[u8; 32], signature: &[u8; 64]) -> Option<ScVal> {
         vec![ScVal::Map(Some(map))].try_into().ok()?,
     )))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{enforce::enforce, probe::invoke, Call, Entry};
+    use rewards::Rewards;
+    use soroban_sdk::{
+        testutils::Address as _,
+        xdr::{ScAddress, SorobanAuthorizedFunction},
+        Address, IntoVal,
+    };
+
+    /// A claim by a classic account, with the entry it needs.
+    fn claim(env: &Env) -> (Call, Entry) {
+        let who = env
+            .register_stellar_asset_contract_v2(Address::generate(env))
+            .issuer()
+            .address();
+        let rewards = env.register(Rewards, ());
+        let call = Call::new(env, &rewards, "claim", (&who,).into_val(env)).unwrap();
+        let entry = Entry {
+            authorizer: ScAddress::from(&who),
+            invocation: SorobanAuthorizedInvocation {
+                function: SorobanAuthorizedFunction::ContractFn(call.as_xdr().clone()),
+                sub_invocations: VecM::default(),
+            },
+        };
+        (call, entry)
+    }
+
+    #[test]
+    fn the_host_accepts_the_test_signature() {
+        let env = Env::default();
+        let (call, entry) = claim(&env);
+        enforce(&env, &[(0, &entry)]);
+        assert!(invoke(&env, &call).is_ok());
+    }
+
+    #[test]
+    fn the_host_still_checks_what_was_signed() {
+        let env = Env::default();
+        let (call, mut entry) = claim(&env);
+        if let SorobanAuthorizedFunction::ContractFn(args) = &mut entry.invocation.function {
+            args.function_name = ScSymbol("other".try_into().unwrap());
+        }
+        enforce(&env, &[(0, &entry)]);
+        assert!(invoke(&env, &call).is_err());
+    }
+
+    #[test]
+    fn the_accounts_old_signers_no_longer_count() {
+        let env = Env::default();
+        let (_, entry) = claim(&env);
+        let ScAddress::Account(id) = &entry.authorizer else {
+            panic!("expected an account")
+        };
+        use_test_key(&env, id);
+        let Some(LedgerEntry {
+            data: LedgerEntryData::Account(account),
+            ..
+        }) = load(&env, id)
+        else {
+            panic!("the account exists")
+        };
+        assert_eq!(account.thresholds.0[0], 0, "master key weight");
+        assert_eq!(account.signers.len(), 1);
+    }
+}
