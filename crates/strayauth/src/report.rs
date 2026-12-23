@@ -7,6 +7,9 @@ use crate::{enforce::Unsupported, probe::short, state::Difference, Call, Entry};
 pub enum Verdict {
     /// The entry starts at the user's own call. There is nothing smaller to submit.
     Tied,
+    /// The entry is stray, but its authorizer submits the transaction, so its signature cannot be
+    /// taken out. See [`Probe::submitted_by`](crate::Probe::submitted_by).
+    Covered,
     /// The inner call was refused, for the reason given.
     Refused(String),
     /// The inner call went through alone and every invariant still held.
@@ -175,6 +178,10 @@ impl std::fmt::Display for Finding {
             Verdict::Tied => {
                 writeln!(f, "  ok       {who} signs {root}, which is the call itself")?
             }
+            Verdict::Covered => writeln!(
+                f,
+                "  ok       {who} signs {root}, and submits the transaction themselves"
+            )?,
             Verdict::Refused(why) => writeln!(
                 f,
                 "  ok       {who} signs {root}; submitted alone it is refused: {why}"

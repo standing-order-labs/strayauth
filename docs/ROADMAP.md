@@ -1,0 +1,46 @@
+# Roadmap
+
+Four milestones. An open item links to an issue once there is one. Until then it says "idea", which
+means that nobody has promised it.
+
+## 1. Find and replay (done, unreleased)
+
+- Record the entries of a call and replay each stray one.
+- Invariants, watched numbers, and the ledger entries a replay leaves out.
+- Classic accounts with real signature checks.
+- Replays after a delay, and after earlier stray entries.
+- A command line that checks a transaction against live state.
+- Six specimens and a testnet demo.
+
+## 2. More signers (next)
+
+- Contract accounts as authorizers, with a signer supplied by the test (idea).
+- Entries that authorize creating a contract (idea).
+- Multisig accounts, to show which signers a stray entry needs (idea).
+
+## 3. More ways to come apart
+
+- Other orders and subsets of stray entries, with a limit on the number tried (idea).
+- Replay from a snapshot file on the command line, without a network (idea).
+- One report for several calls, for a contract's whole interface (idea).
+
+## 4. Everyday use
+
+- A release on crates.io (idea).
+- A ready-made GitHub Actions step for contract repositories (idea).
+- A comparison of replays with testnet for more contracts than one pair (idea).
+
+## Not planned
+
+- **Submitting anything.** The tool stays unable to use what it finds.
+- **Scanning other people's contracts in bulk.** It would produce a list of targets before it produced
+  a repair.
+- **Judging harm without the author.** See [decision 4](adr/0004-authors-supply-the-invariants.md).
+- **Faults other than detached entries.** Other tools cover them, and the
+  [README](../README.md#related-work) names them.
+
+## If the maintainer is not available
+
+[GOVERNANCE.md](../GOVERNANCE.md#if-the-maintainer-is-unavailable) says what happens. The project is
+built so that it can be carried on: no hosted service, no private infrastructure, and every step of a
+release is written down.

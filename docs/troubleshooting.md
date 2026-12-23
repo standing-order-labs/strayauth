@@ -1,0 +1,43 @@
+# Troubleshooting
+
+## In a test
+
+**`the call under test failed`.** The scenario itself does not work, even with every authorization
+granted. Check balances, constructor arguments and the order of arguments. The number in
+`Error(Contract, #n)` is the contract's own error code.
+
+**`the call passes with mocked authorization but not with signatures`.** The network would refuse this
+call. Usually a contract spends its own tokens through another contract and does not call
+`authorize_as_current_contract` first.
+
+**`cannot sign for C...: the authorizer is a contract deployed by the scenario`.** A deployed contract
+has to approve something as an account would. This is not supported yet. See
+[the limitations](limitations.md).
+
+**`invariant ... is false even without a replay`.** Check it against the state right after `setup`.
+An invariant such as "the order is paid" is false before the call. Write "money received means the
+order is paid" instead.
+
+**A test fails with `not shown to be tied` and the report says `SKIPPED`.** The entry was not
+examined. This is not a finding. It means you have no answer for that entry.
+
+**`mismatched types` between two versions of `soroban_sdk`.** Your contract and strayauth must use the
+same version. This release needs 30.1.0.
+
+## On the command line
+
+**`this is not a base64 transaction envelope`.** Pass the whole envelope, not its hash. Use
+`--build-only` with `stellar contract invoke`.
+
+**`RPC: getLedgerEntries failed: HTTP status 429`.** The server limits requests. Wait, or use another
+server.
+
+**`the call under test failed` for a call that works in your app.** The call may depend on the ledger
+time or on state that has changed. Build the transaction again.
+
+## Building
+
+**`requires stellar-cli v30.0.0+` when building WASM.** Use `scripts/build-wasm.sh` or
+`stellar contract build`. Plain `cargo build` for the WASM target does not work with this SDK.
+
+**The first build is slow.** It compiles the Soroban host. Later builds reuse it.

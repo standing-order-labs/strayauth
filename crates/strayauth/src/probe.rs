@@ -9,7 +9,7 @@ use soroban_ledger_snapshot::LedgerSnapshot;
 use soroban_sdk::{
     testutils::{EnvTestConfig, Ledger as _, LedgerInfo, SnapshotSource, SnapshotSourceInput},
     xdr::{ScAddress, ScVal},
-    Env, Error, InvokeError, TryFromVal, Val,
+    Address, Env, Error, InvokeError, TryFromVal, Val,
 };
 
 /// Roughly how many seconds pass between two ledgers.
@@ -17,6 +17,7 @@ const SECONDS_PER_LEDGER: u64 = 5;
 
 use std::rc::Rc;
 
+type Submitter<'a, S> = Box<dyn Fn(&S) -> Address + 'a>;
 type Setup<'a, S> = Box<dyn Fn(&Env) -> S + 'a>;
 type MakeCall<'a, S> = Box<dyn Fn(&Env, &S) -> Call + 'a>;
 type Number<'a, S> = (String, Box<dyn Fn(&Env, &S) -> i128 + 'a>);
@@ -70,6 +71,7 @@ pub struct Probe<'a, S> {
     numbers: std::vec::Vec<Number<'a, S>>,
     delay: u32,
     ledger: Option<Ledger>,
+    submitter: Option<Submitter<'a, S>>,
 }
 
 impl Baseline {
@@ -79,6 +81,7 @@ impl Baseline {
             .iter()
             .enumerate()
             .filter(|(_, entry)| entry.tie(&self.call) == Tie::Stray)
+            .filter(|(_, entry)| self.submitter.as_ref() != Some(&entry.authorizer))
             .filter_map(|(index, entry)| Some((index, entry.root()?)))
             .collect()
     }
@@ -94,6 +97,7 @@ struct Baseline {
     before: std::vec::Vec<i128>,
     after: std::vec::Vec<i128>,
     writes: state::Writes,
+    submitter: Option<ScAddress>,
 }
 
 impl<'a, S> Probe<'a, S> {
@@ -108,7 +112,18 @@ impl<'a, S> Probe<'a, S> {
             numbers: std::vec::Vec::new(),
             delay: 0,
             ledger: None,
+            submitter: None,
         }
+    }
+
+    /// Say who submits the transaction. Wallets then rely on the signature of the transaction
+    /// itself, which nobody can move elsewhere, so that person's entries are not replayed.
+    ///
+    /// Use this only if the call can never be made any other way. A relayer or sponsored fees
+    /// would bring the problem back, and this probe would no longer notice.
+    pub fn submitted_by(mut self, who: impl Fn(&S) -> Address + 'a) -> Self {
+        self.submitter = Some(Box::new(who));
+        self
     }
 
     /// Start every run from this ledger state instead of an empty ledger.
@@ -183,8 +198,10 @@ impl<'a, S> Probe<'a, S> {
             differences: std::vec::Vec::new(),
             call_still_works: None,
         };
+        let submits = base.submitter.as_ref() == Some(&entry.authorizer);
         match (entry.tie(&base.call), entry.root()) {
             (Tie::Tied, _) => without_replay(Verdict::Tied),
+            _ if submits => without_replay(Verdict::Covered),
             (Tie::Stray, Some(root)) => match self.replay(base, position, &root, &[]) {
                 Ok(finding) => finding,
                 Err(Verdict::Refused(why)) => {
@@ -354,12 +371,17 @@ impl<'a, S> Probe<'a, S> {
         self.check_invariants(&env, &state)?;
         let after = self.read(&env, &state);
         let writes = self.writes(&start, &env);
+        let submitter = self
+            .submitter
+            .as_ref()
+            .map(|who| ScAddress::from(&who(&state)));
         Ok(Baseline {
             call,
             entries,
             before,
             after,
             writes,
+            submitter,
         })
     }
 

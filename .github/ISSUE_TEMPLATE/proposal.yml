@@ -1,0 +1,22 @@
+name: Proposal
+description: Something strayauth should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Which contract, call or workflow does not work today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope
+      options:
+        - label: I read "Not planned" in docs/ROADMAP.md.
+          required: true

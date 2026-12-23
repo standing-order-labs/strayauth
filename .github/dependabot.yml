@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Pinned exactly, and raised by hand as docs/releasing.md describes.
+      - dependency-name: soroban-sdk
+      - dependency-name: soroban-ledger-snapshot
+    groups:
+      cargo:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /demo/testnet
+    schedule:
+      interval: monthly

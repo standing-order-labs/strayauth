@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A clean result that is wrong, or another security problem
+    url: https://github.com/standing-order-labs/strayauth/security/advisories/new
+    about: Report it in private.
+  - name: An error message you do not understand
+    url: https://github.com/standing-order-labs/strayauth/blob/main/docs/troubleshooting.md
+    about: Most of them are explained here.
