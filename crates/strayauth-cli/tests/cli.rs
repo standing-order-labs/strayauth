@@ -91,3 +91,17 @@ fn only_contracts_can_be_assumed_to_sign() {
         .unwrap()
         .contains("starts with C"));
 }
+
+#[test]
+fn markdown_output_is_a_table() {
+    let output = strayauth(&["--format", "markdown", "entries"], STRAY);
+    assert_eq!(output.status.code(), Some(1));
+    let text = stdout(&output);
+    assert!(text.starts_with("**Call deposit**"), "{text}");
+    let row = text.lines().last().unwrap();
+    assert!(row.starts_with("| ❌ | "), "{row}");
+    assert!(
+        row.ends_with("| transfer | can be submitted without the call |"),
+        "{row}"
+    );
+}

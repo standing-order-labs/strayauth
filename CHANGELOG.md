@@ -18,5 +18,5 @@ First version.
 - Scenarios that start from a ledger snapshot or an on-demand source.
 - Real signature checks for classic accounts.
 - Assertions for contract tests, with a list of functions that may be stray.
-- `strayauth entries` and `strayauth replay`, with text and JSON output. Busy servers are asked again.
+- `strayauth entries` and `strayauth replay`, with text, JSON and Markdown output. Busy servers are asked again.
 - Ten specimen contracts and a testnet demo.

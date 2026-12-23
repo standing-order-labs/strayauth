@@ -1,11 +1,12 @@
 # Command line reference
 
-`strayauth [--format text|json] <COMMAND>`
+`strayauth [--format text|json|markdown] <COMMAND>`
 
 | Global option | Meaning |
 | --- | --- |
 | `--format text` | A report for people. The default. |
 | `--format json` | A report for programs. See [the format](json.md). |
+| `--format markdown` | A table for a pull request or a CI job summary. |
 
 ## `strayauth entries`
 

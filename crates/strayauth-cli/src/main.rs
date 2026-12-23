@@ -4,6 +4,7 @@
 
 mod entries;
 mod json;
+mod markdown;
 mod replay;
 mod rpc;
 mod tx;
@@ -30,6 +31,8 @@ struct Args {
 enum Format {
     Text,
     Json,
+    /// A table for a pull request or a CI job summary.
+    Markdown,
 }
 
 #[derive(Subcommand)]
@@ -91,6 +94,7 @@ fn run(args: Args) -> Result<bool, Box<dyn std::error::Error>> {
             match args.format {
                 Format::Text => print!("{}", entries::text(&tx, &attached)),
                 Format::Json => println!("{:#}", json::entries(&tx, &attached)),
+                Format::Markdown => print!("{}", markdown::entries(&tx, &attached)),
             }
             Ok(attached.iter().any(entries::Attached::is_exposed))
         }
@@ -106,6 +110,7 @@ fn run(args: Args) -> Result<bool, Box<dyn std::error::Error>> {
             match args.format {
                 Format::Text => print!("{}", replay::text(&tx, &report)),
                 Format::Json => println!("{:#}", json::replay(&tx, &report)),
+                Format::Markdown => print!("{}", markdown::replay(&tx, &report)),
             }
             let allow: Vec<&str> = allow.iter().map(String::as_str).collect();
             let found = report.unexpected(&allow).count() > 0;
