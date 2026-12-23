@@ -9,9 +9,11 @@ mod rpc;
 mod tx;
 
 use clap::{Parser, Subcommand, ValueEnum};
+use soroban_sdk::xdr::ScAddress;
 use std::{
     io::{IsTerminal, Read},
     process::ExitCode,
+    str::FromStr,
 };
 
 #[derive(Parser)]
@@ -55,7 +57,18 @@ enum Command {
         /// Accept detached parts that start at this function. Repeat for more than one.
         #[arg(long, value_name = "FUNCTION")]
         allow: Vec<String>,
+        /// Take it for granted that this smart wallet signs. Repeat for more than one.
+        #[arg(long, value_name = "CONTRACT", value_parser = contract)]
+        assume_signed: Vec<ScAddress>,
     },
+}
+
+/// Read a `C...` address.
+fn contract(text: &str) -> Result<ScAddress, String> {
+    match ScAddress::from_str(text) {
+        Ok(address @ ScAddress::Contract(_)) => Ok(address),
+        _ => Err("expected a contract address that starts with C".to_string()),
+    }
 }
 
 fn main() -> ExitCode {
@@ -86,9 +99,10 @@ fn run(args: Args) -> Result<bool, Box<dyn std::error::Error>> {
             tx,
             later,
             allow,
+            assume_signed,
         } => {
             let tx = tx::decode(&input(tx)?)?;
-            let report = replay::run(rpc::Http::new(&rpc_url), &tx, later)?;
+            let report = replay::run(rpc::Http::new(&rpc_url), &tx, later, &assume_signed)?;
             match args.format {
                 Format::Text => print!("{}", replay::text(&tx, &report)),
                 Format::Json => println!("{:#}", json::replay(&tx, &report)),

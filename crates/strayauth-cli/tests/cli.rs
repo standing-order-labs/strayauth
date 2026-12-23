@@ -72,3 +72,20 @@ fn an_unreachable_server_exits_with_two() {
 fn replay_needs_a_server() {
     assert_eq!(strayauth(&["replay"], STRAY).status.code(), Some(2));
 }
+
+#[test]
+fn only_contracts_can_be_assumed_to_sign() {
+    let account = "GAAZI4TCR3TY5OJHCTJC2A4QSY6CJWJH5IAJTGKIN2ER7LBNVKOCCWN7";
+    let args = [
+        "replay",
+        "--rpc-url",
+        "http://127.0.0.1:9",
+        "--assume-signed",
+        account,
+    ];
+    let output = strayauth(&args, STRAY);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8(output.stderr)
+        .unwrap()
+        .contains("starts with C"));
+}
