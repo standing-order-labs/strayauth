@@ -87,9 +87,16 @@ pub(crate) fn differences(whole: &Writes, part: &Writes) -> std::vec::Vec<Differ
         .collect()
 }
 
+impl Difference {
+    /// A short name for the entry, such as `CAAA…ITA4 Shares(CAAA…D2KM)`.
+    pub fn entry(&self) -> String {
+        describe(&self.key)
+    }
+}
+
 impl std::fmt::Display for Difference {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let entry = describe(&self.key);
+        let entry = self.entry();
         match self.kind {
             Kind::Missing => write!(f, "never written: {entry}"),
             Kind::Extra => write!(f, "written only by the replay: {entry}"),

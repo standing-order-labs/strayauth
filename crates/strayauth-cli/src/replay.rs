@@ -210,6 +210,12 @@ mod tests {
             lookups.get()
         );
         assert!(!text(&tx, &report).contains("note:"));
+        let json = crate::json::replay(&tx, &report);
+        assert_eq!(json["version"], 1);
+        assert_eq!(json["findings"][0]["verdict"], "detached");
+        assert_eq!(json["findings"][0]["root"]["function"], "transfer");
+        assert_eq!(json["findings"][0]["differences"][0]["kind"], "missing");
+        assert_eq!(json["findings"][0]["callStillWorks"], false);
     }
 
     #[test]

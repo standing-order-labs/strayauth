@@ -1,0 +1,39 @@
+# Dependency policy, checked by cargo-deny in .github/workflows/deps.yml.
+
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+# An unmaintained crate deep in the Soroban SDK is not something this repository can replace.
+unmaintained = "workspace"
+ignore = [
+  # crypto-bigint 0.5 leaks secrets through timing. soroban-env-host 30 requires it for secp256k1 and
+  # secp256r1, where it only checks signatures, and strayauth signs only with a public ed25519 test
+  # key. There is no secret to leak. Remove this when the host moves to a fixed version.
+  # curve25519-dalek 4.1.3 is affected only when it is compiled with nightly Rust. This repository
+  # pins a stable toolchain, and soroban-env-host 30 pins the crate.
+  { id = "RUSTSEC-2026-0620", reason = "needs nightly Rust; pinned by soroban-env-host 30" },
+  { id = "RUSTSEC-2026-0387", reason = "no secret keys; pinned by soroban-env-host 30" },
+]
+
+[licenses]
+version = 2
+allow = [
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-3-Clause",
+  "CDLA-Permissive-2.0", # Mozilla's root certificates, used for TLS.
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+]
+
+[bans]
+multiple-versions = "allow" # The SDK's own tree already holds several.
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

@@ -39,3 +39,30 @@ fn a_broken_invariant_fails_the_loose_assertion() {
         .unwrap()
         .assert_unbroken();
 }
+
+#[test]
+fn a_named_function_may_be_stray() {
+    common::deposit(common::loose, 100)
+        .run()
+        .unwrap()
+        .assert_no_stray_auth_except(&["transfer"]);
+}
+
+#[test]
+#[should_panic(expected = "not shown to be tied")]
+fn naming_another_function_does_not_help() {
+    common::deposit(common::loose, 100)
+        .run()
+        .unwrap()
+        .assert_no_stray_auth_except(&["claim"]);
+}
+
+#[test]
+#[should_panic(expected = "not shown to be tied")]
+fn a_named_function_must_still_keep_the_invariants() {
+    common::deposit(common::loose, 100)
+        .invariant("backed", common::backed)
+        .run()
+        .unwrap()
+        .assert_no_stray_auth_except(&["transfer"]);
+}

@@ -3,11 +3,12 @@
 //! Exit codes: 0 nothing found, 1 something found, 2 the check could not be done.
 
 mod entries;
+mod json;
 mod replay;
 mod rpc;
 mod tx;
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 use std::{
     io::{IsTerminal, Read},
     process::ExitCode,
@@ -16,8 +17,17 @@ use std::{
 #[derive(Parser)]
 #[command(name = "strayauth", version, about, long_about = None)]
 struct Args {
+    /// How to print the report.
+    #[arg(long, global = true, value_enum, default_value_t = Format::Text)]
+    format: Format,
     #[command(subcommand)]
     command: Command,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Format {
+    Text,
+    Json,
 }
 
 #[derive(Subcommand)]
@@ -42,6 +52,9 @@ enum Command {
         /// Submit detached parts this many ledgers from now instead of at once.
         #[arg(long, default_value_t = 0, value_name = "LEDGERS")]
         later: u32,
+        /// Accept detached parts that start at this function. Repeat for more than one.
+        #[arg(long, value_name = "FUNCTION")]
+        allow: Vec<String>,
     },
 }
 
@@ -62,14 +75,26 @@ fn run(args: Args) -> Result<bool, Box<dyn std::error::Error>> {
         Command::Entries { tx } => {
             let tx = tx::decode(&input(tx)?)?;
             let attached = entries::classify(&tx);
-            print!("{}", entries::text(&tx, &attached));
+            match args.format {
+                Format::Text => print!("{}", entries::text(&tx, &attached)),
+                Format::Json => println!("{:#}", json::entries(&tx, &attached)),
+            }
             Ok(attached.iter().any(entries::Attached::is_exposed))
         }
-        Command::Replay { rpc_url, tx, later } => {
+        Command::Replay {
+            rpc_url,
+            tx,
+            later,
+            allow,
+        } => {
             let tx = tx::decode(&input(tx)?)?;
             let report = replay::run(rpc::Http::new(&rpc_url), &tx, later)?;
-            print!("{}", replay::text(&tx, &report));
-            let found = report.detached().count() > 0;
+            match args.format {
+                Format::Text => print!("{}", replay::text(&tx, &report)),
+                Format::Json => println!("{:#}", json::replay(&tx, &report)),
+            }
+            let allow: Vec<&str> = allow.iter().map(String::as_str).collect();
+            let found = report.unexpected(&allow).count() > 0;
             if !found && report.skipped().count() > 0 {
                 return Err("some entries could not be replayed, see SKIPPED above".into());
             }
