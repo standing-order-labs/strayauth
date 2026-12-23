@@ -42,6 +42,9 @@ enum Command {
         /// Submit detached parts this many ledgers from now instead of at once.
         #[arg(long, default_value_t = 0, value_name = "LEDGERS")]
         later: u32,
+        /// Accept detached parts that start at this function. Repeat for more than one.
+        #[arg(long, value_name = "FUNCTION")]
+        allow: Vec<String>,
     },
 }
 
@@ -65,11 +68,17 @@ fn run(args: Args) -> Result<bool, Box<dyn std::error::Error>> {
             print!("{}", entries::text(&tx, &attached));
             Ok(attached.iter().any(entries::Attached::is_exposed))
         }
-        Command::Replay { rpc_url, tx, later } => {
+        Command::Replay {
+            rpc_url,
+            tx,
+            later,
+            allow,
+        } => {
             let tx = tx::decode(&input(tx)?)?;
             let report = replay::run(rpc::Http::new(&rpc_url), &tx, later)?;
             print!("{}", replay::text(&tx, &report));
-            let found = report.detached().count() > 0;
+            let allow: Vec<&str> = allow.iter().map(String::as_str).collect();
+            let found = report.unexpected(&allow).count() > 0;
             if !found && report.skipped().count() > 0 {
                 return Err("some entries could not be replayed, see SKIPPED above".into());
             }
