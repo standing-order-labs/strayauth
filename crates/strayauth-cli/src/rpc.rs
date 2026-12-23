@@ -30,10 +30,15 @@ pub trait Transport {
     fn request(&self, method: &str, params: Value) -> Result<Value, RpcError>;
 }
 
+/// How often a request is sent before giving up on a busy server.
+const ATTEMPTS: u32 = 4;
+
 /// Talks to a real RPC server.
 pub struct Http {
     agent: ureq::Agent,
     url: String,
+    /// The wait before the second attempt. It doubles each time.
+    pause: Duration,
 }
 
 impl Http {
@@ -44,7 +49,22 @@ impl Http {
         Self {
             agent: config.into(),
             url: url.to_string(),
+            pause: Duration::from_secs(1),
         }
+    }
+
+    /// Send the request, and send it again while the server says that it is busy. Every request
+    /// only reads, so repeating one is harmless.
+    fn send(&self, body: &Value) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
+        let mut pause = self.pause;
+        for _ in 1..ATTEMPTS {
+            match self.agent.post(&self.url).send_json(body) {
+                Err(ureq::Error::StatusCode(429 | 502 | 503 | 504)) => std::thread::sleep(pause),
+                other => return other,
+            }
+            pause *= 2;
+        }
+        self.agent.post(&self.url).send_json(body)
     }
 }
 
@@ -56,9 +76,7 @@ impl Transport for Http {
         }
         // The URL may contain an API key, so it never appears in an error message.
         let mut response = self
-            .agent
-            .post(&self.url)
-            .send_json(&body)
+            .send(&body)
             .map_err(|error| RpcError(format!("{method} failed: {}", describe(&error))))?;
         let answer: Value = response
             .body_mut()
@@ -265,6 +283,60 @@ pub(crate) mod tests {
             .0
             .contains("slow down"));
         assert!(result("getNetwork", json!({})).is_err());
+    }
+
+    /// A server that gives each connection the next status, then stops. Returns how many it saw.
+    fn serve(statuses: &'static [&'static str]) -> (Http, std::thread::JoinHandle<usize>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut http = Http::new(&format!("http://{}", listener.local_addr().unwrap()));
+        http.pause = Duration::from_millis(1);
+        let server = std::thread::spawn(move || {
+            for status in statuses {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = Vec::new();
+                let mut part = [0; 1024];
+                // The body is JSON without nesting after "method", so it ends with a brace.
+                while !request.ends_with(b"}") {
+                    let read = stream.read(&mut part).unwrap();
+                    assert!(read > 0, "the client hung up");
+                    request.extend_from_slice(&part[..read]);
+                }
+                let body = r#"{"result":7}"#;
+                let length = body.len();
+                write!(
+                    stream,
+                    "HTTP/1.1 {status}\r\nContent-Type: application/json\r\n\
+                     Content-Length: {length}\r\nConnection: close\r\n\r\n{body}"
+                )
+                .unwrap();
+            }
+            statuses.len()
+        });
+        (http, server)
+    }
+
+    #[test]
+    fn a_busy_server_is_asked_again() {
+        let (http, server) = serve(&["429 Too Many Requests", "503 Busy", "200 OK"]);
+        assert_eq!(http.request("getNetwork", Value::Null), Ok(json!(7)));
+        assert_eq!(server.join().unwrap(), 3);
+    }
+
+    #[test]
+    fn a_server_that_stays_busy_is_an_error() {
+        let (http, server) = serve(&["429 Too Many Requests"; ATTEMPTS as usize]);
+        let error = http.request("getNetwork", Value::Null).unwrap_err();
+        assert!(error.0.contains("HTTP status 429"), "{error}");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn other_errors_are_not_repeated() {
+        let (http, server) = serve(&["401 Unauthorized"]);
+        let error = http.request("getNetwork", Value::Null).unwrap_err();
+        assert!(error.0.contains("HTTP status 401"), "{error}");
+        server.join().unwrap();
     }
 
     #[test]
