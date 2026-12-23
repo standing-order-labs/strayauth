@@ -4,8 +4,24 @@
 
 | Page | What it answers |
 | --- | --- |
+| [Getting started](getting-started.md) | How to run it and add it to a contract |
 | [Concepts](concepts.md) | What a stray authorization is and why tests miss it |
 | [Limitations](limitations.md) | What a clean result does not tell you |
+
+## Guides
+
+| Page | What it answers |
+| --- | --- |
+| [Writing probes](guides/writing-probes.md) | Invariants, delays, batches, errors |
+| [Checking a transaction](guides/checking-transactions.md) | The command line, for wallets, relayers and CI |
+
+## Reference
+
+| Page | What it answers |
+| --- | --- |
+| [Library](reference/library.md) | A map of the public types |
+| [Command line](reference/cli.md) | Commands, options, exit codes |
+| [JSON format](reference/json.md) | Fields of the machine-readable report |
 
 ## Background
 
@@ -13,3 +29,9 @@
 | --- | --- |
 | [Decision records](adr/README.md) | Why it works this way, and what was turned down |
 | [Testnet record](deployments/testnet.md) | What was deployed, what happened, how to repeat it |
+
+## Working on it
+
+| Page | What it answers |
+| --- | --- |
+| [Releasing](releasing.md) | Versions and release steps |

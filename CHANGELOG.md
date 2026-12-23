@@ -1,0 +1,20 @@
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
+[docs/releasing.md](docs/releasing.md).
+
+## Unreleased
+
+First version.
+
+### Added
+
+- `strayauth` library: `Probe` records the entries a call needs, replays each stray one alone, and
+  returns a `Report`.
+- Invariants, watched numbers, and the list of ledger entries that a replay leaves out.
+- Replays after a delay, and after earlier stray entries.
+- Scenarios that start from a ledger snapshot or an on-demand source.
+- Real signature checks for classic accounts.
+- Assertions for contract tests, with a list of functions that may be stray.
+- `strayauth entries` and `strayauth replay`, with text and JSON output.
+- Six specimen contracts and a testnet demo.
