@@ -31,7 +31,7 @@ fn a_stray_entry_exits_with_one() {
     let output = strayauth(&["entries"], STRAY);
     assert_eq!(output.status.code(), Some(1));
     assert!(stdout(&output).contains("STRAY  can be submitted without the call"));
-    assert!(stdout(&output).contains("signs transfer"));
+    assert!(stdout(&output).contains(".transfer\n"));
 }
 
 #[test]
@@ -58,6 +58,8 @@ fn json_output_marks_the_exposed_entry() {
     assert_eq!(report["call"]["function"], "deposit");
     assert_eq!(report["entries"][0]["exposed"], true);
     assert_eq!(report["entries"][0]["tie"], "stray");
+    assert_eq!(report["entries"][0]["root"]["function"], "transfer");
+    assert!(report["entries"][0]["expires"].is_u64());
 }
 
 #[test]

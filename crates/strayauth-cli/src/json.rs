@@ -59,7 +59,8 @@ pub fn entries(tx: &ContractTx, attached: &[Attached]) -> Value {
     let entry = |entry: &Attached| {
         json!({
             "authorizer": address(&entry.authorizer),
-            "root": entry.root,
+            "root": entry.root.as_ref().map(call),
+            "expires": entry.expires,
             "coveredBySource": entry.by_source,
             "tie": match entry.tie {
                 Tie::Tied => "tied",

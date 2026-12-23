@@ -47,7 +47,8 @@ Addresses are printed in full. They are shortened here to fit.
   "entries": [
     {
       "authorizer": "GDDL…",
-      "root": "transfer",
+      "root": { "contract": "CDLZ…", "function": "transfer" },
+      "expires": 6407600,
       "coveredBySource": false,
       "tie": "stray",
       "exposed": true
@@ -58,6 +59,8 @@ Addresses are printed in full. They are shortened here to fit.
 
 | Field | Meaning |
 | --- | --- |
+| `root` | Where the entry starts. `null` for a contract creation. |
+| `expires` | The last ledger in which the entry can be used. `null` when `coveredBySource` is true. |
 | `coveredBySource` | The transaction's own signature carries this entry. |
 | `tie` | `tied`, `stray` or `creation`. |
 | `exposed` | Someone who sees the transaction could take this entry out of it. |
