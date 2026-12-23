@@ -14,6 +14,8 @@
 | --- | --- |
 | [Writing probes](guides/writing-probes.md) | Invariants, delays, batches, errors |
 | [Checking a transaction](guides/checking-transactions.md) | The command line, for wallets, relayers and CI |
+| [Questions](faq.md) | Is it always a bug, how common is it, and others |
+| [Troubleshooting](troubleshooting.md) | What each error message means |
 
 ## Reference
 
@@ -23,6 +25,7 @@
 | [Command line](reference/cli.md) | Commands, options, exit codes |
 | [JSON format](reference/json.md) | Fields of the machine-readable report |
 | [Specimens](specimens.md) | The example contracts, with their storage, events and errors |
+| [Glossary](glossary.md) | Words used here |
 
 ## Background
 
