@@ -22,12 +22,15 @@
 | [Library](reference/library.md) | A map of the public types |
 | [Command line](reference/cli.md) | Commands, options, exit codes |
 | [JSON format](reference/json.md) | Fields of the machine-readable report |
+| [Specimens](specimens.md) | The example contracts, with their storage, events and errors |
 
 ## Background
 
 | Page | What it answers |
 | --- | --- |
+| [Architecture](architecture.md) | How a run works and which file does what |
 | [Decision records](adr/README.md) | Why it works this way, and what was turned down |
+| [Threat model](threat-model.md) | The attack, and the risks of the tool itself |
 | [Testnet record](deployments/testnet.md) | What was deployed, what happened, how to repeat it |
 
 ## Working on it
