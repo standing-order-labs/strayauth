@@ -29,6 +29,7 @@ pub fn replay(tx: &ContractTx, report: &Report) -> Value {
 fn finding(finding: &Finding) -> Value {
     let (verdict, reason) = match &finding.verdict {
         Verdict::Tied => ("tied", None),
+        Verdict::Covered => ("covered", None),
         Verdict::Refused(why) => ("refused", Some(why.clone())),
         Verdict::Detached => ("detached", None),
         Verdict::Broken(names) => ("broken", Some(names.join(", "))),

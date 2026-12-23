@@ -15,7 +15,7 @@ up. Other functions, other arguments and other states need their own probes.
 **Source accounts.** When the user is also the account that submits the transaction, wallets
 normally use source-account credentials. Those cannot be taken out of the transaction, and nothing is
 exposed. Findings apply when someone else submits: a relayer, a sponsor, or another party to the same
-transaction. The tool assumes that case unless you say otherwise.
+transaction. The tool assumes that case unless you name the submitter with `Probe::submitted_by`.
 
 **Contract authorizers.** An authorizer that is a contract deployed by the scenario, such as a smart
 wallet or a treasury, cannot be replayed yet. It is reported as an error or as `Skipped`, never as

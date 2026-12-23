@@ -29,7 +29,7 @@ Addresses are printed in full. They are shortened here to fit.
 | Field | Meaning |
 | --- | --- |
 | `root` | Where the entry starts. `null` for a contract creation. |
-| `verdict` | `tied`, `refused`, `detached`, `broken` or `skipped`. See [Concepts](../concepts.md#verdicts). |
+| `verdict` | `tied`, `covered`, `refused`, `detached`, `broken` or `skipped`. See [Concepts](../concepts.md#verdicts). |
 | `reason` | Why it was refused or skipped, or the broken invariants. Otherwise `null`. |
 | `after` | Positions in `findings` of stray entries that had to be submitted first. |
 | `differences` | Ledger entries that end up differently from the whole call: `missing`, `extra` or `changed`. |

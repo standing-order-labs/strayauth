@@ -43,6 +43,7 @@ decides is whether something was supposed to happen *together* with the inner ca
 | Verdict | Meaning |
 | --- | --- |
 | `Tied` | The entry starts at the call itself. There is nothing smaller to submit. |
+| `Covered` | The entry is stray, but its authorizer submits the transaction themselves. |
 | `Refused` | The entry is stray, but the inner contract refused it. |
 | `Detached` | The inner call went through without the outer one. No invariant broke. |
 | `Broken` | It went through and broke an invariant you gave. |
