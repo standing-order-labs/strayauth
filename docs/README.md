@@ -14,6 +14,7 @@
 | --- | --- |
 | [Writing probes](guides/writing-probes.md) | Invariants, delays, batches, errors |
 | [Checking a transaction](guides/checking-transactions.md) | The command line, for wallets, relayers and CI |
+| [Continuous integration](guides/continuous-integration.md) | Running it on every change, and accepting a finding |
 | [Questions](faq.md) | Is it always a bug, how common is it, and others |
 | [Troubleshooting](troubleshooting.md) | What each error message means |
 
