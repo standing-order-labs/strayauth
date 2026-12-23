@@ -24,4 +24,6 @@ checkout-loose = { path = "../../contracts/checkout-loose" }
 checkout-tied = { path = "../../contracts/checkout-tied" }
 rewards = { path = "../../contracts/rewards" }
 swap-loose = { path = "../../contracts/swap-loose" }
+plan-loose = { path = "../../contracts/plan-loose" }
+plan-tied = { path = "../../contracts/plan-tied" }
 swap-tied = { path = "../../contracts/swap-tied" }

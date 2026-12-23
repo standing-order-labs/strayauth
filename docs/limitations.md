@@ -32,6 +32,10 @@ copy mixes two ledgers. Run the check again if a result looks odd.
 **Test host and network.** Replays use the SDK's test host. Four contracts, all written for this
 repository, have been compared with testnet, on 2026-12-23. See the [testnet record](deployments/testnet.md).
 
+**Changed arguments.** A stray entry says nothing about the outer call, so its submitter can also
+keep the outer call and change its arguments. A probe reports the stray entry, and does not try other
+arguments. `crates/strayauth/tests/plan.rs` shows a payment schedule changed this way.
+
 **Resource limits.** A probe allows each call slightly more instructions than the network does, and
 ignores the network's other limits. Your ordinary tests check those. A replay that uses up its budget
 is `Skipped`.

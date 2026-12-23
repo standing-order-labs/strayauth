@@ -12,6 +12,7 @@ and do not copy the ones marked loose.
 | [`swap-tied`](../contracts/swap-tied/src/lib.rs) | Two people trade, and both authorize the trade. |
 | [`swap-loose`](../contracts/swap-loose/src/lib.rs) | The same trade, where either side can be taken without the other. |
 | [`plan-tied`](../contracts/plan-tied/src/lib.rs) | Three payments over time, taken from a token approval. |
+| [`plan-loose`](../contracts/plan-loose/src/lib.rs) | The same plan, where the approval can be left behind without a plan, and the payer never agreed to the schedule. |
 | [`rewards`](../contracts/rewards/src/lib.rs) | A claim that is complete on its own. |
 | [`batcher`](../contracts/batcher/src/lib.rs) | Many claims in one call. They come apart, and that is harmless. |
 

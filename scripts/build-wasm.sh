@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 out="${1:-target/specimens}"
 budget=8192 # Bytes. The specimens are examples to read; one that outgrows this should be split.
-specimens=(batcher checkout_loose checkout_tied plan_tied rewards swap_loose swap_tied vault_loose vault_tied)
+specimens=(batcher checkout_loose checkout_tied plan_loose plan_tied rewards swap_loose swap_tied vault_loose vault_tied)
 
 command -v stellar >/dev/null || {
   echo "stellar-cli is missing: https://developers.stellar.org/docs/tools/cli/install-cli" >&2
