@@ -94,6 +94,33 @@ impl Report {
     }
 }
 
+impl Report {
+    /// Fail the test if any part of the call can be submitted alone, harmful or not.
+    ///
+    /// Also fails when an entry could not be replayed: "not checked" is not "safe".
+    #[track_caller]
+    pub fn assert_no_stray_auth(&self) {
+        let bad = self.detached().count() + self.skipped().count();
+        assert!(
+            bad == 0,
+            "{bad} authorization(s) not shown to be tied to the call\n{self}"
+        );
+    }
+
+    /// Fail the test if a detached call breaks an invariant. Harmless detached calls pass.
+    ///
+    /// Also fails when an entry could not be replayed. Without any
+    /// [`invariant`](crate::Probe::invariant) this can only fail for that reason.
+    #[track_caller]
+    pub fn assert_unbroken(&self) {
+        let bad = self.broken().count() + self.skipped().count();
+        assert!(
+            bad == 0,
+            "{bad} authorization(s) break an invariant or were not checked\n{self}"
+        );
+    }
+}
+
 impl std::fmt::Display for Report {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let contract = short(&self.call.as_xdr().contract_address);
