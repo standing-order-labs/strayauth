@@ -65,6 +65,10 @@ pub(crate) fn sign(
         signature_expiration_ledger: credentials.signature_expiration_ledger,
         invocation: invocation.clone(),
     });
+    sign_preimage(env, &preimage)
+}
+
+fn sign_preimage(env: &Env, preimage: &HashIdPreimage) -> ScVal {
     let bytes = preimage.to_xdr(Limits::none()).unwrap_or_default();
     let payload = env
         .crypto()
@@ -99,7 +103,10 @@ mod tests {
     use rewards::Rewards;
     use soroban_sdk::{
         testutils::Address as _,
-        xdr::{ScAddress, SorobanAuthorizedFunction},
+        xdr::{
+            HashIdPreimageSorobanAuthorizationWithAddress, ScAddress, SorobanAuthorizationEntry,
+            SorobanAuthorizedFunction, SorobanCredentials,
+        },
         Address, IntoVal,
     };
 
@@ -138,6 +145,38 @@ mod tests {
         }
         enforce(&env, &[(0, &entry)]);
         assert!(invoke(&env, &call).is_err());
+    }
+
+    /// CAP-71 added credentials that also sign the authorizer's address. They still do not sign
+    /// the transaction's own call, so an entry for an inner call works alone all the same.
+    #[test]
+    fn address_bound_credentials_do_not_tie_an_entry_to_the_outer_call() {
+        let env = Env::default();
+        let (inner_call, entry) = claim(&env);
+        let ScAddress::Account(id) = &entry.authorizer else {
+            panic!("expected an account")
+        };
+        use_test_key(&env, id);
+        let expires = env.ledger().sequence() + 10;
+        let preimage = HashIdPreimage::SorobanAuthorizationWithAddress(
+            HashIdPreimageSorobanAuthorizationWithAddress {
+                network_id: env.ledger().network_id().to_array().into(),
+                address: entry.authorizer.clone(),
+                nonce: 1,
+                signature_expiration_ledger: expires,
+                invocation: entry.invocation.clone(),
+            },
+        );
+        env.set_auths(&[SorobanAuthorizationEntry {
+            credentials: SorobanCredentials::AddressV2(SorobanAddressCredentials {
+                address: entry.authorizer.clone(),
+                nonce: 1,
+                signature_expiration_ledger: expires,
+                signature: sign_preimage(&env, &preimage),
+            }),
+            root_invocation: entry.invocation.clone(),
+        }]);
+        assert_eq!(invoke(&env, &inner_call), Ok(ScVal::Void));
     }
 
     #[test]
