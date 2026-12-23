@@ -47,15 +47,16 @@ fn deposit(register: fn(&Env, &Address) -> Address) -> Report {
     .expect("the deposit works")
 }
 
+/// Everything this example prints. A test compares it with the text in the README.
+pub fn output() -> String {
+    let tied = deposit(|env, token| env.register(VaultTied, (token.clone(),)));
+    let loose = deposit(|env, token| env.register(VaultLoose, (token.clone(),)));
+    format!(
+        "vault-tied: deposit calls from.require_auth()\n{tied}\nvault-loose: deposit does not\n{loose}"
+    )
+}
+
+#[allow(dead_code)] // Unused when a test includes this file.
 fn main() {
-    println!("vault-tied: deposit calls from.require_auth()");
-    println!(
-        "{}",
-        deposit(|env, token| env.register(VaultTied, (token.clone(),)))
-    );
-    println!("vault-loose: deposit does not");
-    print!(
-        "{}",
-        deposit(|env, token| env.register(VaultLoose, (token.clone(),)))
-    );
+    print!("{}", output());
 }

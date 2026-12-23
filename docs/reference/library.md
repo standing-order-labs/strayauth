@@ -25,6 +25,7 @@ A repeatable scenario. All methods return the probe, so they chain.
 | `watch(name, read)` | A number to show in the report. |
 | `later(ledgers)` | Replay after this many ledgers. |
 | `submitted_by(who)` | Name the person who submits the transaction. Their entries are `Covered`. |
+| `assume_signed_by(who)` | Take the approval of a deployed contract, such as a smart wallet, for granted. |
 | `on_ledger(snapshot)` | Start from saved ledger state. |
 | `on_source(source, info)` | Start from entries that are looked up on demand. |
 | `run()` | Record, confirm, replay. Returns a `Report`. |

@@ -164,6 +164,33 @@ pub(crate) mod tests {
         assert_eq!(decode(&text), Err(TxError::NotAContractCall));
     }
 
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig {
+            failure_persistence: None,
+            ..Default::default()
+        })]
+
+        /// Input comes from strangers. Whatever they send, the answer is a result, not a crash.
+        #[test]
+        fn damaged_envelopes_never_panic(
+            cut in 0_usize..400,
+            position in 0_usize..400,
+            letter in "[A-Za-z0-9+/=]",
+        ) {
+            let mut text = envelope(1, Some(2), invoke(args(9, "deposit"), vec![]));
+            if position < text.len() {
+                text.replace_range(position..=position, &letter);
+            }
+            text.truncate(text.len().saturating_sub(cut));
+            let _ = decode(&text);
+        }
+
+        #[test]
+        fn arbitrary_text_never_panics(text in ".{0,200}") {
+            let _ = decode(&text);
+        }
+    }
+
     #[test]
     fn text_that_is_not_an_envelope_is_refused() {
         for text in ["", "hello", "AAAA"] {

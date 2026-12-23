@@ -35,10 +35,12 @@ transactions, nothing is exposed.
 
 | | |
 | --- | --- |
-| Vault without the check | [`CB4I4NK4…RJYMK`](https://stellar.expert/explorer/testnet/contract/CB4I4NK4Q3ZO665Y4KBQ3LQHBDTEH6ZREDG3EWF3EDZB64RQWXFRJYMK) |
-| A transfer submitted without its deposit | [`d168d5ae…`](https://stellar.expert/explorer/testnet/tx/d168d5aebff776821ee6cbb0899056b143f04797a740ccb0842a08889436d01c) |
-| Vault with the check, where the same attempt fails | [`CDVOH5XS…H73NXK`](https://stellar.expert/explorer/testnet/contract/CDVOH5XSYATRVKSDKMS76XFGM4PGTRDF3VJ2Z534KTPYONBJLTH73NXK) |
+| Vault without the check | [`CD65AK4D…PIPEJ`](https://stellar.expert/explorer/testnet/contract/CD65AK4D3JSRQAOLFC4X2G3PT3OVLOMOJFSIL2S5GPYWQBIJWSKPIPEJ) |
+| A transfer submitted without its deposit | [`47dc3221…`](https://stellar.expert/explorer/testnet/tx/47dc32210feb22f3c20aeda75f6ae063be4a38e584c0dbf3dec0b0bbff3be43a) |
+| Vault with the check, where the same attempt fails | [`CD6XBIDX…ASQDS`](https://stellar.expert/explorer/testnet/contract/CD6XBIDXC7CJ53KQTY4IZIJ5QUHXL3BYZ45ZFUTE4TYEDNU4IJDASQDS) |
+| A shop paid without its order being marked paid | [`73890515…`](https://stellar.expert/explorer/testnet/tx/738905158d8b21d4523a9769e256c655e5153b3dc64848562818e1adc65decfb) |
 
+For four contracts, strayauth predicted from the unsigned transaction what the network then did.
 [The testnet record](docs/deployments/testnet.md) has the versions, hashes and commands.
 
 ## Quick start
@@ -125,14 +127,14 @@ If we describe your project wrongly, please open an issue.
 
 ## Limitations
 
-A clean result covers one call with one set of arguments. Smart wallets and other deployed contracts
-cannot act as the signer yet. Functions that check nothing at all are a different fault, which this
+A clean result covers one call with one set of arguments. When a smart wallet signs, its approval is
+assumed and its own rules are not tested. Functions that check nothing at all are a different fault, which this
 tool does not look for. [The full list](docs/limitations.md) is short and worth reading before you
 rely on a result.
 
 ## Roadmap
 
-Next are signers that are contracts, more orders of submission, and a release on crates.io. See
+Next are real signatures for smart wallets, more orders of submission, and a release on crates.io. See
 [the roadmap](docs/ROADMAP.md).
 
 ## Contributing

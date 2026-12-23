@@ -52,6 +52,17 @@ probe.later(720) // about one hour
 Whoever holds an entry chooses when to use it, up to its expiration ledger. Use this when prices or
 deadlines matter. Ledger time moves five seconds for each ledger.
 
+## Say who signs, and how
+
+```rust
+probe.submitted_by(|s| s.user.clone())     // the user sends the transaction themselves
+probe.assume_signed_by(|s| s.wallet.clone()) // a smart wallet approves
+```
+
+The first is only right if the call can never arrive through a relayer. Entries of that person become
+`Covered`. The second replaces the wallet with one that approves everything, so it says nothing about
+the wallet's own rules.
+
 ## Start from real state
 
 ```rust
@@ -69,4 +80,4 @@ on demand, see `Probe::on_source` in the [library reference](../reference/librar
 | `CallFailed` | The call fails even with every authorization granted. Fix the scenario first. |
 | `NotEnforceable` | The call works only with mocked authorization. A contract probably needs `authorize_as_current_contract`. |
 | `InvariantNeverHeld` | The invariant is false without any replay. Reword it. |
-| `Unsupported` | The authorizer cannot be given a test signature. See [the limitations](../limitations.md). |
+| `Unsupported` | The authorizer cannot be given a test signature. A smart wallet needs `assume_signed_by`. |

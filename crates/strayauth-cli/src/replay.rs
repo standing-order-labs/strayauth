@@ -6,8 +6,8 @@ use crate::{
 };
 use soroban_sdk::{
     testutils::{HostError, SnapshotSource},
-    xdr::{LedgerEntry, LedgerKey},
-    Bytes, Env,
+    xdr::{LedgerEntry, LedgerKey, ScAddress},
+    Address, Bytes, Env,
 };
 use std::{cell::RefCell, collections::BTreeMap, rc::Rc};
 use strayauth::{Probe, ProbeError, Report};
@@ -67,11 +67,13 @@ impl<T: Transport> SnapshotSource for Remote<T> {
 
 /// Probe the call in `tx` against the network behind `rpc`.
 ///
-/// Detached parts are submitted `later` ledgers after the current one.
+/// Detached parts are submitted `later` ledgers after the current one. The contracts in
+/// `assume_signed` approve everything.
 pub fn run(
     rpc: impl Transport + 'static,
     tx: &ContractTx,
     later: u32,
+    assume_signed: &[ScAddress],
 ) -> Result<Report, ReplayError> {
     let env = Env::default();
     let sha256 = |bytes: &[u8]| {
@@ -86,16 +88,23 @@ pub fn run(
         failure: RefCell::default(),
     });
     let call = tx.call.clone();
-    let outcome = Probe::new(|_| (), move |_, _| call.clone())
+    let mut probe = Probe::new(Env::clone, move |_, _| call.clone())
         .on_source(remote.clone(), info)
-        .later(later)
-        .run();
+        .later(later);
+    for wallet in assume_signed {
+        probe = probe.assume_signed_by(move |env| address(env, wallet));
+    }
+    let outcome = probe.run();
     // A failed lookup looks like missing state to the host. Report it as what it is, so a
     // network problem can never turn into a clean result.
     if let Some(error) = remote.failure.borrow_mut().take() {
         return Err(ReplayError::Rpc(error));
     }
     outcome.map_err(ReplayError::Probe)
+}
+
+fn address(env: &Env, address: &ScAddress) -> Address {
+    Address::from_str(env, &address.to_string())
 }
 
 /// The report `strayauth replay` prints.
@@ -124,7 +133,7 @@ mod tests {
         testutils::Address as _,
         token::StellarAssetClient,
         xdr::{Limits, ReadXdr, WriteXdr},
-        Address, IntoVal,
+        IntoVal,
     };
     use std::cell::Cell;
     use strayauth::{Call, Kind, LedgerSnapshot, Verdict};
@@ -169,9 +178,13 @@ mod tests {
     }
 
     fn server(fail_after: u32) -> (Server, ContractTx) {
+        server_for(fail_after, Address::generate)
+    }
+
+    fn server_for(fail_after: u32, user: fn(&Env) -> Address) -> (Server, ContractTx) {
         let env = Env::default();
         env.mock_all_auths();
-        let user = Address::generate(&env);
+        let user = user(&env);
         let token = env
             .register_stellar_asset_contract_v2(Address::generate(&env))
             .address();
@@ -194,7 +207,7 @@ mod tests {
     fn finds_the_stray_transfer_of_a_wasm_vault() {
         let (server, tx) = server(u32::MAX);
         let lookups = server.lookups.clone();
-        let report = run(server, &tx, 0).unwrap();
+        let report = run(server, &tx, 0, &[]).unwrap();
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].verdict, Verdict::Detached);
         let differences = &report.findings[0].differences;
@@ -222,10 +235,10 @@ mod tests {
     fn a_failing_server_is_never_a_clean_result() {
         let (probe, tx) = server(u32::MAX);
         let lookups = probe.lookups.clone();
-        run(probe, &tx, 0).unwrap();
+        run(probe, &tx, 0, &[]).unwrap();
         for fail_after in 0..lookups.get() {
             let (server, tx) = server(fail_after);
-            let error = run(server, &tx, 0).unwrap_err();
+            let error = run(server, &tx, 0, &[]).unwrap_err();
             assert!(
                 matches!(error, ReplayError::Rpc(_)),
                 "after {fail_after}: {error:?}"
@@ -236,7 +249,26 @@ mod tests {
     #[test]
     fn a_delay_does_not_change_the_verdict_when_nothing_expires() {
         let (server, tx) = server(u32::MAX);
-        let report = run(server, &tx, 100).unwrap();
+        let report = run(server, &tx, 100, &[]).unwrap();
+        assert_eq!(report.findings[0].verdict, Verdict::Detached);
+    }
+
+    #[test]
+    fn a_smart_wallet_is_an_error_until_its_signature_is_assumed() {
+        // Any deployed contract will do: what matters is that something exists at the address.
+        let wallet = |env: &Env| env.register(VAULT, (Address::generate(env),));
+        let (first, tx) = server_for(u32::MAX, wallet);
+        let error = run(first, &tx, 0, &[]).unwrap_err();
+        assert!(
+            matches!(error, ReplayError::Probe(ProbeError::Unsupported(..))),
+            "{error:?}"
+        );
+
+        let (second, tx) = server_for(u32::MAX, wallet);
+        let soroban_sdk::xdr::ScVal::Address(user) = &tx.call.as_xdr().args[0] else {
+            panic!("the first argument is the user")
+        };
+        let report = run(second, &tx, 0, std::slice::from_ref(user)).unwrap();
         assert_eq!(report.findings[0].verdict, Verdict::Detached);
     }
 
@@ -247,7 +279,7 @@ mod tests {
         args.args = vec![].try_into().unwrap();
         tx.call = Call::from(args);
         assert!(matches!(
-            run(server, &tx, 0),
+            run(server, &tx, 0, &[]),
             Err(ReplayError::Probe(ProbeError::CallFailed(_)))
         ));
     }
@@ -255,7 +287,7 @@ mod tests {
     #[test]
     fn a_source_that_signs_its_own_transaction_gets_a_note() {
         let (server, mut tx) = server(u32::MAX);
-        let report = run(server, &tx, 0).unwrap();
+        let report = run(server, &tx, 0, &[]).unwrap();
         tx.source = report.findings[0].entry.authorizer.clone();
         assert!(text(&tx, &report).contains("note:"));
     }

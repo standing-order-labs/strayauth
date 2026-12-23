@@ -38,8 +38,15 @@ impl std::fmt::Display for Unsupported {
 }
 
 /// Check whether this library can sign for `authorizer` in `env`.
-pub(crate) fn can_sign(env: &Env, authorizer: &ScAddress) -> Result<(), Unsupported> {
+///
+/// `assumed` lists deployed contracts whose signature the author told us to take for granted.
+pub(crate) fn can_sign(
+    env: &Env,
+    authorizer: &ScAddress,
+    assumed: &[ScAddress],
+) -> Result<(), Unsupported> {
     match authorizer {
+        ScAddress::Contract(_) if assumed.contains(authorizer) => return Ok(()),
         ScAddress::Contract(_) => {}
         ScAddress::Account(id) if account::exists(env, id) => return Ok(()),
         ScAddress::Account(_) => return Err(Unsupported::MissingAccount),

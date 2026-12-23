@@ -19,7 +19,7 @@ stray one alone in a new environment with signature checks on.
   its caller is reported as refusing, with no special rule for it.
 - Only the call the author describes is examined. A contract with ten functions needs ten probes.
 - The result depends on the SDK's test host behaving like the network. The
-  [testnet record](../deployments/testnet.md) compares the two for one pair of contracts.
+  [testnet record](../deployments/testnet.md) compares the two for a few contracts.
 
 ## Rejected
 

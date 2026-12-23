@@ -10,11 +10,11 @@ means that nobody has promised it.
 - Classic accounts with real signature checks.
 - Replays after a delay, and after earlier stray entries.
 - A command line that checks a transaction against live state.
-- Six specimens and a testnet demo.
+- Eight specimens and a testnet demo.
 
 ## 2. More signers (next)
 
-- Contract accounts as authorizers, with a signer supplied by the test (idea).
+- Real signatures for contract accounts, supplied by the test, so that the wallet's own rules count (idea).
 - Entries that authorize creating a contract (idea).
 - Multisig accounts, to show which signers a stray entry needs (idea).
 
@@ -28,7 +28,7 @@ means that nobody has promised it.
 
 - A release on crates.io (idea).
 - A ready-made GitHub Actions step for contract repositories (idea).
-- A comparison of replays with testnet for more contracts than one pair (idea).
+- A comparison of replays with testnet for contracts that other people wrote (idea).
 
 ## Not planned
 

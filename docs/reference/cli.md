@@ -28,6 +28,7 @@ Runs the call locally on a copy of a network's state and replays its stray parts
 | `--tx <TX>` | The transaction as base64 XDR. Read from standard input when left out. |
 | `--later <LEDGERS>` | Submit detached parts this many ledgers from now. Default 0. |
 | `--allow <FUNCTION>` | Accept detached parts that start at this function. Can be repeated. |
+| `--assume-signed <CONTRACT>` | Take the approval of this smart wallet for granted. Can be repeated. |
 
 The URL never appears in an error message, because it may contain an API key.
 

@@ -2,7 +2,7 @@
 
 use crate::tx::ContractTx;
 use soroban_sdk::xdr::{ScAddress, SorobanAuthorizationEntry, SorobanCredentials};
-use strayauth::{Entry, Tie};
+use strayauth::{Call, Entry, Tie};
 
 /// One attached entry.
 #[derive(Debug, PartialEq, Eq)]
@@ -14,8 +14,10 @@ pub struct Attached {
     pub by_source: bool,
     /// How it relates to the call.
     pub tie: Tie,
-    /// The function it starts at.
-    pub root: String,
+    /// The call it starts at. `None` for a contract creation.
+    pub root: Option<Call>,
+    /// The last ledger in which it can be used. `None` when the transaction carries it.
+    pub expires: Option<u32>,
 }
 
 impl Attached {
@@ -34,15 +36,20 @@ pub fn classify(tx: &ContractTx) -> Vec<Attached> {
 }
 
 fn classify_one(tx: &ContractTx, attached: &SorobanAuthorizationEntry) -> Attached {
-    let (authorizer, by_source) = match &attached.credentials {
-        SorobanCredentials::SourceAccount => (tx.source.clone(), true),
+    let (authorizer, expires) = match &attached.credentials {
+        SorobanCredentials::SourceAccount => (tx.source.clone(), None),
         // The newer kinds also sign the authorizer's address, but still not the transaction's
         // call, so they can be lifted out just the same.
-        SorobanCredentials::Address(credentials) | SorobanCredentials::AddressV2(credentials) => {
-            (credentials.address.clone(), false)
-        }
-        SorobanCredentials::AddressWithDelegates(credentials) => {
-            (credentials.address_credentials.address.clone(), false)
+        SorobanCredentials::Address(credentials) | SorobanCredentials::AddressV2(credentials) => (
+            credentials.address.clone(),
+            Some(credentials.signature_expiration_ledger),
+        ),
+        SorobanCredentials::AddressWithDelegates(delegated) => {
+            let credentials = &delegated.address_credentials;
+            (
+                credentials.address.clone(),
+                Some(credentials.signature_expiration_ledger),
+            )
         }
     };
     let entry = Entry {
@@ -50,11 +57,10 @@ fn classify_one(tx: &ContractTx, attached: &SorobanAuthorizationEntry) -> Attach
         invocation: attached.root_invocation.clone(),
     };
     Attached {
-        by_source,
+        by_source: expires.is_none(),
         tie: entry.tie(&tx.call),
-        root: entry
-            .root()
-            .map_or("contract creation".to_string(), |call| call.function()),
+        root: entry.root(),
+        expires,
         authorizer: entry.authorizer,
     }
 }
@@ -72,7 +78,14 @@ pub fn text(tx: &ContractTx, attached: &[Attached]) -> String {
             (false, true, _) => "ok     covered by the transaction signature",
             (false, false, _) => "ok     starts at the call itself",
         };
-        out += &format!("  {line}: {} signs {}\n", entry.authorizer, entry.root);
+        let root = match &entry.root {
+            Some(call) => format!("{}.{}", call.as_xdr().contract_address, call.function()),
+            None => "a contract creation".to_string(),
+        };
+        out += &format!("  {line}\n           {} signs {root}\n", entry.authorizer);
+        if let Some(ledger) = entry.expires {
+            out += &format!("           usable until ledger {ledger}\n");
+        }
     }
     out
 }
@@ -113,7 +126,9 @@ mod tests {
 
     #[test]
     fn an_address_entry_for_another_call_is_exposed() {
-        assert!(attached("transfer", false)[0].is_exposed());
+        let found = attached("transfer", false);
+        assert!(found[0].is_exposed());
+        assert_eq!(found[0].expires, Some(1));
     }
 
     #[test]
@@ -126,5 +141,6 @@ mod tests {
         let found = attached("transfer", true);
         assert_eq!(found[0].tie, Tie::Stray);
         assert!(!found[0].is_exposed());
+        assert_eq!(found[0].expires, None);
     }
 }
