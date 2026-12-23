@@ -17,3 +17,7 @@ soroban-sdk = { workspace = true, features = ["testutils"] }
 proptest = { workspace = true }
 vault-loose = { path = "../../contracts/vault-loose" }
 vault-tied = { path = "../../contracts/vault-tied" }
+batcher = { path = "../../contracts/batcher" }
+checkout-loose = { path = "../../contracts/checkout-loose" }
+checkout-tied = { path = "../../contracts/checkout-tied" }
+rewards = { path = "../../contracts/rewards" }

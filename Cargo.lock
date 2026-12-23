@@ -2148,7 +2148,11 @@ dependencies = [
 name = "strayauth"
 version = "0.1.0"
 dependencies = [
+ "batcher",
+ "checkout-loose",
+ "checkout-tied",
  "proptest",
+ "rewards",
  "soroban-sdk",
  "vault-loose",
  "vault-tied",
