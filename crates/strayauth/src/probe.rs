@@ -1,6 +1,9 @@
 //! Run a call in the Soroban test host and look at what it asks people to sign.
 
-use crate::{Call, Entry};
+use crate::{
+    enforce::{can_sign, enforce},
+    Call, Entry, Unsupported,
+};
 use soroban_sdk::{
     testutils::EnvTestConfig,
     xdr::{ScAddress, ScVal},
@@ -15,12 +18,26 @@ type MakeCall<'a, S> = Box<dyn Fn(&Env, &S) -> Call + 'a>;
 pub enum ProbeError {
     /// The call failed even with every authorization granted, so there is nothing to test.
     CallFailed(String),
+    /// The call passes when every authorization is granted, but not with the signatures it asked
+    /// for. On the network it would fail.
+    NotEnforceable(String),
+    /// The call needs a signature this library cannot make.
+    Unsupported(ScAddress, Unsupported),
 }
 
 impl std::fmt::Display for ProbeError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::CallFailed(why) => write!(f, "the call under test failed: {why}"),
+            Self::NotEnforceable(why) => {
+                write!(
+                    f,
+                    "the call passes with mocked authorization but not with signatures: {why}"
+                )
+            }
+            Self::Unsupported(address, why) => {
+                write!(f, "cannot sign for {}: {why}", short(address))
+            }
         }
     }
 }
@@ -45,14 +62,39 @@ impl<'a, S> Probe<'a, S> {
         }
     }
 
-    /// Make the call with every authorization granted, and return the entries it needed.
+    /// Find the entries the call needs, then confirm the call works when only those are signed.
     pub fn record(&self) -> Result<(Call, std::vec::Vec<Entry>), ProbeError> {
         let (env, state) = self.fresh();
         let call = (self.call)(&env, &state);
         env.mock_all_auths_allowing_non_root_auth();
         invoke(&env, &call).map_err(ProbeError::CallFailed)?;
         let entries = recorded(&env);
+        self.confirm(&entries)?;
         Ok((call, entries))
+    }
+
+    /// Granting everything hides mistakes that the network would refuse, such as a contract that
+    /// forgets `authorize_as_current_contract`. Replays on top of such a call would mean nothing.
+    fn confirm(&self, entries: &[Entry]) -> Result<(), ProbeError> {
+        let (env, state) = self.fresh();
+        let call = (self.call)(&env, &state);
+        let mut signed = std::vec::Vec::new();
+        let mut unsupported = None;
+        for (position, entry) in entries.iter().enumerate() {
+            match can_sign(&env, &entry.authorizer) {
+                Ok(()) => signed.push((position, entry)),
+                Err(why) => {
+                    unsupported.get_or_insert((entry.authorizer.clone(), why));
+                }
+            }
+        }
+        enforce(&env, &signed);
+        invoke(&env, &call)
+            .map(|_| ())
+            .map_err(|why| match unsupported {
+                Some((address, reason)) => ProbeError::Unsupported(address, reason),
+                None => ProbeError::NotEnforceable(why),
+            })
     }
 
     fn fresh(&self) -> (Env, S) {

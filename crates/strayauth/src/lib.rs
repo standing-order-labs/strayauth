@@ -5,9 +5,11 @@
 //! those entries and replays them.
 
 pub mod call;
+pub mod enforce;
 pub mod entry;
 pub mod probe;
 
 pub use call::Call;
+pub use enforce::Unsupported;
 pub use entry::{Entry, Tie};
 pub use probe::{Probe, ProbeError};

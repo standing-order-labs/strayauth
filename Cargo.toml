@@ -14,7 +14,8 @@ soroban-sdk = "=30.1.0"
 proptest = "1"
 
 [workspace.lints.rust]
-unsafe_code = "forbid"
+# `deny`, not `forbid`: the SDK contract macros carry their own `allow`.
+unsafe_code = "deny"
 
 [profile.release]
 opt-level = "z"

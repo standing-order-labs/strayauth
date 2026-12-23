@@ -23,7 +23,9 @@ fn the_loose_vault_needs_one_entry_that_starts_at_transfer() {
 #[test]
 fn a_call_that_fails_is_an_error_and_names_the_contract_code() {
     let error = common::deposit(common::tied, 0).record().unwrap_err();
-    let ProbeError::CallFailed(why) = error;
+    let ProbeError::CallFailed(why) = error else {
+        panic!("unexpected error: {error}")
+    };
     assert!(why.contains('1'), "expected contract error 1, got: {why}");
 }
 
