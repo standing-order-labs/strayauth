@@ -69,6 +69,12 @@ impl Call {
         self.0.function_name.0.to_utf8_string_lossy()
     }
 
+    /// Whether both calls name the same contract and function, whatever their arguments.
+    pub fn same_function(&self, other: &Call) -> bool {
+        self.0.contract_address == other.0.contract_address
+            && self.0.function_name == other.0.function_name
+    }
+
     /// The parts `Env::invoke_contract` needs, rebuilt inside `env`.
     pub(crate) fn to_host(&self, env: &Env) -> Option<(Address, Symbol, Vec<Val>)> {
         let contract =

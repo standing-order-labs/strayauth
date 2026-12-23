@@ -5,5 +5,7 @@
 //! those entries and replays them.
 
 pub mod call;
+pub mod entry;
 
 pub use call::Call;
+pub use entry::{Entry, Tie};
