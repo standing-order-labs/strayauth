@@ -1,7 +1,11 @@
-// Shows a stray authorization being used on Stellar testnet, and the same attempt failing against
-// the fixed contract. Creates its own accounts, funds them with friendbot and forgets the keys.
+// Shows stray authorizations being used on Stellar testnet, and the same attempts failing against
+// the fixed contracts. Creates its own accounts, funds them with friendbot and forgets the keys.
+// Before each attempt it asks `strayauth replay` for a prediction, and compares the two.
 //
 // Usage: node stray.mjs [DIR_WITH_WASM]   (default: ../../target/specimens)
+// Needs scripts/build-wasm.sh and `cargo build -p strayauth-cli` to have run first. Set STRAYAUTH to
+// use a program from somewhere else.
+import { spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -23,14 +27,37 @@ import {
 const RPC_URL = "https://soroban-testnet.stellar.org";
 const NETWORK = Networks.TESTNET; // Fixed on purpose. This demo must never run on mainnet.
 const STROOPS = 10_000_000n; // 1 XLM
-const wasmDir = process.argv[2] ?? fileURLToPath(new URL("../../target/specimens", import.meta.url));
+const fromRoot = (path) => fileURLToPath(new URL(`../../${path}`, import.meta.url));
+const wasmDir = process.argv[2] ?? fromRoot("target/specimens");
+const strayauth = process.env.STRAYAUTH ?? fromRoot("target/debug/strayauth");
 
 const server = new rpc.Server(RPC_URL);
 const user = Keypair.random();
 const stranger = Keypair.random();
+const merchant = Keypair.random();
 const xlm = Asset.native().contractId(NETWORK);
 const userVal = new Address(user.publicKey()).toScVal();
+const xlmVal = new Address(xlm).toScVal();
 const amount = nativeToScVal(STROOPS, { type: "i128" });
+const ORDER = nativeToScVal(1n, { type: "u64" });
+
+// What the user signs for, where the money goes, and what they should have got for it.
+const scenarios = {
+  vault: {
+    constructor: () => [xlmVal],
+    prepare: async () => {},
+    call: (id) => new Contract(id).call("deposit", userVal, amount),
+    receiver: (id) => new Address(id).toScVal(),
+    owed: async (id) => `${await read(id, "shares", userVal)} shares`,
+  },
+  checkout: {
+    constructor: () => [xlmVal, new Address(merchant.publicKey()).toScVal()],
+    prepare: (id) => send(new Contract(id).call("open", ORDER, amount), merchant),
+    call: (id) => new Contract(id).call("pay", userVal, ORDER),
+    receiver: () => new Address(merchant.publicKey()).toScVal(),
+    owed: async (id) => `order paid: ${await read(id, "is_paid", ORDER)}`,
+  },
+};
 
 async function fund(key) {
   const response = await fetch(`https://friendbot.stellar.org/?addr=${key.publicKey()}`);
@@ -62,7 +89,16 @@ async function read(contract, method, ...args) {
   return scValToNative(result.result.retval);
 }
 
-async function deploy(name) {
+/** What `strayauth replay` says about a transaction that nobody has signed. */
+function predict(xdr) {
+  const args = ["replay", "--format", "json", "--rpc-url", RPC_URL];
+  const run = spawnSync(strayauth, args, { input: xdr, encoding: "utf8" });
+  if (run.error) throw new Error(`cannot run ${strayauth}: build it with cargo build -p strayauth-cli`);
+  if (run.status > 1 || run.status === null) throw new Error(`strayauth: ${run.stderr}`);
+  return JSON.parse(run.stdout).findings[0].verdict;
+}
+
+async function deploy(name, constructorArgs) {
   const wasm = readFileSync(join(wasmDir, `${name}.wasm`));
   const wasmHash = createHash("sha256").update(wasm).digest();
   await send(Operation.uploadContractWasm({ wasm }), stranger);
@@ -71,7 +107,7 @@ async function deploy(name) {
       address: new Address(stranger.publicKey()),
       wasmHash,
       salt: randomBytes(32),
-      constructorArgs: [new Address(xlm).toScVal()],
+      constructorArgs,
     }),
     stranger,
   );
@@ -80,47 +116,56 @@ async function deploy(name) {
   return id;
 }
 
-async function attempt(name) {
+/** Returns whether the network behaved as expected and as predicted. */
+async function attempt(kind, variant) {
+  const name = `${kind}_${variant}`;
+  const scenario = scenarios[kind];
   console.log(`\n${name}`);
-  const vault = await deploy(name);
-  const vaultVal = new Address(vault).toScVal();
-  const state = async () => ({
-    vault: await read(xlm, "balance", vaultVal),
-    shares: await read(vault, "shares", userVal),
-  });
+  const id = await deploy(name, scenario.constructor());
+  await scenario.prepare(id);
+  const receiver = scenario.receiver(id);
 
   // A relayer pays the fee, so the user signs an authorization entry and not the transaction.
-  const deposit = await build(new Contract(vault).call("deposit", userVal, amount), stranger);
-  console.log(`  deposit   ${deposit.toXDR()}`);
-  const simulated = await server.simulateTransaction(deposit, undefined, "record_allow_nonroot");
+  const intended = await build(scenario.call(id), stranger);
+  console.log(`  call      ${intended.toXDR()}`);
+  const predicted = predict(intended.toXDR());
+  console.log(`  predicted ${predicted}`);
+  const simulated = await server.simulateTransaction(intended, undefined, "record_allow_nonroot");
   if (rpc.Api.isSimulationError(simulated)) throw new Error(simulated.error);
   const { sequence } = await server.getLatestLedger();
   const signed = await authorizeEntry(simulated.result.auth[0], user, sequence + 100, NETWORK);
 
-  // The stranger ignores the vault and submits only the transfer, with the user's signed entry.
+  // The stranger ignores the contract and submits only the transfer, with the user's signed entry.
   const transfer = Operation.invokeContractFunction({
     contract: xlm,
     function: "transfer",
-    args: [userVal, vaultVal, amount],
+    args: [userVal, receiver, amount],
     auth: [signed],
   });
-  const before = await state();
+  const before = await read(xlm, "balance", receiver);
+  let accepted = false;
   try {
     const { hash } = await send(transfer, stranger);
-    console.log(`  transfer  accepted without the deposit`);
+    accepted = true;
+    console.log(`  transfer  accepted without the call`);
     console.log(`            https://stellar.expert/explorer/testnet/tx/${hash}`);
   } catch (error) {
     console.log(`  transfer  refused: ${String(error.message).split("\n")[0].slice(0, 120)}`);
   }
-  const after = await state();
-  console.log(`  vault     received ${after.vault - before.vault} stroops`);
-  console.log(`  user      received ${after.shares - before.shares} shares`);
-  return after.vault !== before.vault;
+  const moved = (await read(xlm, "balance", receiver)) - before;
+  console.log(`  moved     ${moved} stroops from the user`);
+  console.log(`  user has  ${await scenario.owed(id)}`);
+  const expected = variant === "loose";
+  return accepted === expected && moved === (expected ? STROOPS : 0n) &&
+    predicted === (expected ? "detached" : "tied");
 }
 
-console.log("Funding two throwaway testnet accounts");
-await Promise.all([fund(user), fund(stranger)]);
-const loose = await attempt("vault_loose");
-const tied = await attempt("vault_tied");
-console.log(`\nloose vault lost the user's deposit: ${loose}; tied vault did: ${tied}`);
-if (!loose || tied) process.exit(1);
+console.log("Funding three throwaway testnet accounts");
+await Promise.all([fund(user), fund(stranger), fund(merchant)]);
+const results = [];
+for (const kind of Object.keys(scenarios)) {
+  for (const variant of ["loose", "tied"]) results.push(await attempt(kind, variant));
+}
+const good = results.filter(Boolean).length;
+console.log(`\n${good} of ${results.length} contracts behaved as expected and as strayauth predicted.`);
+if (good !== results.length) process.exit(1);

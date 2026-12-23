@@ -28,7 +28,7 @@ means that nobody has promised it.
 
 - A release on crates.io (idea).
 - A ready-made GitHub Actions step for contract repositories (idea).
-- A comparison of replays with testnet for more contracts than one pair (idea).
+- A comparison of replays with testnet for contracts that other people wrote (idea).
 
 ## Not planned
 
