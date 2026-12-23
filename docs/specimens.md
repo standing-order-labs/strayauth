@@ -11,6 +11,7 @@ and do not copy the ones marked loose.
 | [`checkout-loose`](../contracts/checkout-loose/src/lib.rs) | The same payment, which can be made without the order being marked paid. |
 | [`swap-tied`](../contracts/swap-tied/src/lib.rs) | Two people trade, and both authorize the trade. |
 | [`swap-loose`](../contracts/swap-loose/src/lib.rs) | The same trade, where either side can be taken without the other. |
+| [`plan-tied`](../contracts/plan-tied/src/lib.rs) | Three payments over time, taken from a token approval. |
 | [`rewards`](../contracts/rewards/src/lib.rs) | A claim that is complete on its own. |
 | [`batcher`](../contracts/batcher/src/lib.rs) | Many claims in one call. They come apart, and that is harmless. |
 
@@ -24,6 +25,8 @@ Each loose contract differs from its tied twin only by the missing `require_auth
 | vaults | `Shares(Address)` | persistent | Losing it would lose a user's claim. |
 | checkouts | `Shop` | instance | Read on every call and never grows. |
 | checkouts | `Order(u64)` | persistent | Without it an order could be opened and paid twice. |
+| plans | `Terms` | instance | Read on every call and never grows. |
+| plans | `Plan(Address)` | persistent | Without it someone could join, and be charged, twice. |
 | `rewards` | `Points(Address)` | persistent | Without it an address could claim twice. |
 
 Every write extends its entry to 30 days, and so does every read of instance storage. Reads of
@@ -41,6 +44,8 @@ The swaps and `batcher` store nothing.
 | `opened` | `order` | `price` |
 | `paid` | `order`, `buyer` | `price` |
 | `swapped` | `a`, `b` | `gave_a`, `gave_b` |
+| `joined` | `who` | `price`, `every` |
+| `collected` | `who` | `price`, `left` |
 | `claimed` | `who` | `points` |
 
 The first topic is always the event name. A stray transfer emits the token's own event and none of
@@ -61,5 +66,12 @@ these, so an indexer that follows only the vault does not see the money arrive.
 | checkouts | 5 | `NotInitialized` |
 | swaps | 1 | `InvalidAmount` |
 | swaps | 2 | `SamePerson` |
+| plans | 1 | `InvalidPrice` |
+| plans | 2 | `Overflow` |
+| plans | 3 | `AlreadyJoined` |
+| plans | 4 | `NoPlan` |
+| plans | 5 | `NotDue` |
+| plans | 6 | `Finished` |
+| plans | 7 | `NotInitialized` |
 | `rewards` | 1 | `AlreadyClaimed` |
 | `batcher` | 1 | `BatchSize` |
