@@ -15,3 +15,5 @@ pub use enforce::Unsupported;
 pub use entry::{Entry, Tie};
 pub use probe::{Probe, ProbeError};
 pub use report::{Finding, Report, Skip, Verdict, Watched};
+/// Ledger entries and settings, as written by `stellar snapshot create`.
+pub use soroban_ledger_snapshot::LedgerSnapshot;

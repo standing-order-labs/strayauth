@@ -2153,6 +2153,7 @@ dependencies = [
  "checkout-tied",
  "proptest",
  "rewards",
+ "soroban-ledger-snapshot",
  "soroban-sdk",
  "vault-loose",
  "vault-tied",

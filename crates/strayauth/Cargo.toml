@@ -11,6 +11,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+soroban-ledger-snapshot = { workspace = true }
 soroban-sdk = { workspace = true, features = ["testutils"] }
 
 [dev-dependencies]

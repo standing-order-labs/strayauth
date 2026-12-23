@@ -5,6 +5,7 @@ use crate::{
     report::{Finding, Report, Skip, Verdict, Watched},
     Call, Entry, Tie, Unsupported,
 };
+use soroban_ledger_snapshot::LedgerSnapshot;
 use soroban_sdk::{
     testutils::{EnvTestConfig, Ledger as _},
     xdr::{ScAddress, ScVal},
@@ -66,6 +67,7 @@ pub struct Probe<'a, S> {
     invariants: std::vec::Vec<Rule<'a, S>>,
     numbers: std::vec::Vec<Number<'a, S>>,
     delay: u32,
+    ledger: Option<LedgerSnapshot>,
 }
 
 /// What an ordinary, fully signed run of the call looked like.
@@ -87,7 +89,17 @@ impl<'a, S> Probe<'a, S> {
             invariants: std::vec::Vec::new(),
             numbers: std::vec::Vec::new(),
             delay: 0,
+            ledger: None,
         }
+    }
+
+    /// Start every run from this ledger state instead of an empty ledger.
+    ///
+    /// Contracts in the snapshot must be WASM. A contract that a test registered from Rust code
+    /// has no WASM, and the host cannot call it after a reload.
+    pub fn on_ledger(mut self, snapshot: LedgerSnapshot) -> Self {
+        self.ledger = Some(snapshot);
+        self
     }
 
     /// Submit detached entries this many ledgers after the scenario was set up, not at once.
@@ -270,9 +282,17 @@ impl<'a, S> Probe<'a, S> {
     }
 
     fn fresh(&self) -> (Env, S, Call) {
-        let env = Env::new_with_config(EnvTestConfig {
+        let config = EnvTestConfig {
             capture_snapshot_at_drop: false,
-        });
+        };
+        let env = match &self.ledger {
+            None => Env::new_with_config(config),
+            Some(snapshot) => {
+                let mut env = Env::from_ledger_snapshot(snapshot.clone());
+                env.set_config(config);
+                env
+            }
+        };
         env.mock_all_auths();
         let state = (self.setup)(&env);
         let call = (self.call)(&env, &state);
