@@ -55,6 +55,9 @@ pub struct Finding {
     pub entry: Entry,
     /// What happened to it.
     pub verdict: Verdict,
+    /// Positions of earlier stray entries that had to be submitted first, such as an approval
+    /// before a spend. Empty when the inner call goes through entirely alone.
+    pub after: std::vec::Vec<usize>,
     /// Watched numbers. Empty unless the inner call went through.
     pub watched: std::vec::Vec<Watched>,
     /// Ledger entries that end up differently from the whole call. Empty unless the inner call
@@ -164,6 +167,14 @@ impl std::fmt::Display for Finding {
                 }
             }
             Verdict::Skipped(why) => writeln!(f, "  SKIPPED  {who} signs {root}: {why}")?,
+        }
+        if !self.after.is_empty() {
+            let count = self.after.len();
+            writeln!(
+                f,
+                "             after {count} earlier stray entr{} went first",
+                if count == 1 { "y" } else { "ies" }
+            )?;
         }
         for w in &self.watched {
             writeln!(

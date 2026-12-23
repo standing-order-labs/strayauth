@@ -72,6 +72,18 @@ pub struct Probe<'a, S> {
     ledger: Option<Ledger>,
 }
 
+impl Baseline {
+    /// Stray entries recorded before `position`, in the order the call needed them.
+    fn strays_before(&self, position: usize) -> std::vec::Vec<(usize, Call)> {
+        self.entries[..position]
+            .iter()
+            .enumerate()
+            .filter(|(_, entry)| entry.tie(&self.call) == Tie::Stray)
+            .filter_map(|(index, entry)| Some((index, entry.root()?)))
+            .collect()
+    }
+}
+
 /// Where a scenario's starting state comes from.
 type Ledger = Box<dyn Fn() -> SnapshotSourceInput>;
 
@@ -166,14 +178,24 @@ impl<'a, S> Probe<'a, S> {
         let without_replay = |verdict| Finding {
             entry: entry.clone(),
             verdict,
+            after: std::vec::Vec::new(),
             watched: std::vec::Vec::new(),
             differences: std::vec::Vec::new(),
             call_still_works: None,
         };
         match (entry.tie(&base.call), entry.root()) {
             (Tie::Tied, _) => without_replay(Verdict::Tied),
-            (Tie::Stray, Some(root)) => match self.replay(base, position, &root) {
+            (Tie::Stray, Some(root)) => match self.replay(base, position, &root, &[]) {
                 Ok(finding) => finding,
+                Err(Verdict::Refused(why)) => {
+                    // Refused alone, but an earlier stray entry may be what it was waiting for.
+                    let earlier = base.strays_before(position);
+                    let retry = match earlier.is_empty() {
+                        true => Err(Verdict::Refused(why.clone())),
+                        false => self.replay(base, position, &root, &earlier),
+                    };
+                    retry.unwrap_or_else(|_| without_replay(Verdict::Refused(why)))
+                }
                 Err(verdict) => without_replay(verdict),
             },
             (Tie::Creation, _) | (Tie::Stray, None) => {
@@ -184,7 +206,16 @@ impl<'a, S> Probe<'a, S> {
 
     /// Submit `root` alone, holding only the signature on the entry at `position`. The error is
     /// the verdict when the replay could not start or was refused.
-    fn replay(&self, base: &Baseline, position: usize, root: &Call) -> Result<Finding, Verdict> {
+    ///
+    /// The stray calls in `earlier` are submitted first. Those that fail are left out, as anyone
+    /// doing this for real would leave them out.
+    fn replay(
+        &self,
+        base: &Baseline,
+        position: usize,
+        root: &Call,
+        earlier: &[(usize, Call)],
+    ) -> Result<Finding, Verdict> {
         let entry = &base.entries[position];
         let (env, state, call) = self.fresh();
         can_sign(&env, &entry.authorizer).map_err(|why| Verdict::Skipped(Skip::Authorizer(why)))?;
@@ -194,8 +225,25 @@ impl<'a, S> Probe<'a, S> {
                 .timestamp
                 .saturating_add(u64::from(self.delay) * SECONDS_PER_LEDGER);
         });
-        enforce(&env, &[(position, entry)]);
+        let mut held = std::vec::Vec::new();
+        for (index, _) in earlier {
+            let entry = &base.entries[*index];
+            if can_sign(&env, &entry.authorizer).is_ok() {
+                held.push((*index, entry));
+            }
+        }
+        held.push((position, entry));
+        enforce(&env, &held);
         let start = state::read(&env);
+        let mut after = std::vec::Vec::new();
+        for (index, call) in earlier {
+            if invoke(&env, call).is_ok() {
+                after.push(*index);
+            }
+            // The host uses up its list of entries with every call, so hand them over again.
+            // Nonces that were spent stay spent.
+            enforce(&env, &held);
+        }
         invoke(&env, root).map_err(Verdict::Refused)?;
         let writes = self.writes(&start, &env);
         let broken = self.broken(&env, &state);
@@ -223,6 +271,7 @@ impl<'a, S> Probe<'a, S> {
         Ok(Finding {
             entry: entry.clone(),
             call_still_works,
+            after,
             verdict: if broken.is_empty() {
                 Verdict::Detached
             } else {
