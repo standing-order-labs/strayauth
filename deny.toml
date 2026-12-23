@@ -11,6 +11,9 @@ ignore = [
   # crypto-bigint 0.5 leaks secrets through timing. soroban-env-host 30 requires it for secp256k1 and
   # secp256r1, where it only checks signatures, and strayauth signs only with a public ed25519 test
   # key. There is no secret to leak. Remove this when the host moves to a fixed version.
+  # curve25519-dalek 4.1.3 is affected only when it is compiled with nightly Rust. This repository
+  # pins a stable toolchain, and soroban-env-host 30 pins the crate.
+  { id = "RUSTSEC-2026-0620", reason = "needs nightly Rust; pinned by soroban-env-host 30" },
   { id = "RUSTSEC-2026-0387", reason = "no secret keys; pinned by soroban-env-host 30" },
 ]
 
