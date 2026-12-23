@@ -7,13 +7,15 @@ use crate::{
 };
 use soroban_ledger_snapshot::LedgerSnapshot;
 use soroban_sdk::{
-    testutils::{EnvTestConfig, Ledger as _},
+    testutils::{EnvTestConfig, Ledger as _, LedgerInfo, SnapshotSource, SnapshotSourceInput},
     xdr::{ScAddress, ScVal},
     Env, Error, InvokeError, TryFromVal, Val,
 };
 
 /// Roughly how many seconds pass between two ledgers.
 const SECONDS_PER_LEDGER: u64 = 5;
+
+use std::rc::Rc;
 
 type Setup<'a, S> = Box<dyn Fn(&Env) -> S + 'a>;
 type MakeCall<'a, S> = Box<dyn Fn(&Env, &S) -> Call + 'a>;
@@ -67,8 +69,11 @@ pub struct Probe<'a, S> {
     invariants: std::vec::Vec<Rule<'a, S>>,
     numbers: std::vec::Vec<Number<'a, S>>,
     delay: u32,
-    ledger: Option<LedgerSnapshot>,
+    ledger: Option<Ledger>,
 }
+
+/// Where a scenario's starting state comes from.
+type Ledger = Box<dyn Fn() -> SnapshotSourceInput>;
 
 /// What an ordinary, fully signed run of the call looked like.
 struct Baseline {
@@ -99,7 +104,20 @@ impl<'a, S> Probe<'a, S> {
     /// Contracts in the snapshot must be WASM. A contract that a test registered from Rust code
     /// has no WASM, and the host cannot call it after a reload.
     pub fn on_ledger(mut self, snapshot: LedgerSnapshot) -> Self {
-        self.ledger = Some(snapshot);
+        self.ledger = Some(Box::new(move || snapshot.clone().into()));
+        self
+    }
+
+    /// Start every run from entries that `source` looks up when they are first needed, for
+    /// example over RPC. `info` gives the ledger number, time and network.
+    ///
+    /// `source` is asked again in every run, so it should cache what it finds.
+    pub fn on_source(mut self, source: Rc<dyn SnapshotSource>, info: LedgerInfo) -> Self {
+        self.ledger = Some(Box::new(move || SnapshotSourceInput {
+            source: source.clone(),
+            ledger_info: Some(info.clone()),
+            snapshot: None,
+        }));
         self
     }
 
@@ -291,8 +309,8 @@ impl<'a, S> Probe<'a, S> {
         };
         let env = match &self.ledger {
             None => Env::new_with_config(config),
-            Some(snapshot) => {
-                let mut env = Env::from_ledger_snapshot(snapshot.clone());
+            Some(ledger) => {
+                let mut env = Env::from_ledger_snapshot(ledger());
                 env.set_config(config);
                 env
             }

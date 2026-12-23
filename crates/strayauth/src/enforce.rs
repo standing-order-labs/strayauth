@@ -4,11 +4,12 @@ use crate::{account, Entry};
 use soroban_sdk::{
     testutils::{MockAuth, MockAuthInvoke},
     xdr::{
-        LedgerEntryData, LedgerKey, ScAddress, ScVal, SorobanAddressCredentials,
-        SorobanAuthorizationEntry, SorobanCredentials,
+        ContractDataDurability, LedgerKey, LedgerKeyContractData, ScAddress, ScVal,
+        SorobanAddressCredentials, SorobanAuthorizationEntry, SorobanCredentials,
     },
     Address, Env, TryFromVal, Vec,
 };
+use std::rc::Rc;
 
 /// Ledgers for which the test signatures stay valid. Replays happen within one ledger.
 const VALID_FOR: u32 = 100;
@@ -44,11 +45,14 @@ pub(crate) fn can_sign(env: &Env, authorizer: &ScAddress) -> Result<(), Unsuppor
         ScAddress::Account(_) => return Err(Unsupported::MissingAccount),
         _ => return Err(Unsupported::NotAnAuthorizer),
     }
-    let deployed = env.to_ledger_snapshot().ledger_entries.iter().any(|(key, (entry, _))| {
-        matches!((&**key, &entry.data), (LedgerKey::ContractData(k), LedgerEntryData::ContractData(_))
-            if k.contract == *authorizer && k.key == ScVal::LedgerKeyContractInstance)
-    });
-    if deployed {
+    let instance = Rc::new(LedgerKey::ContractData(LedgerKeyContractData {
+        contract: authorizer.clone(),
+        key: ScVal::LedgerKeyContractInstance,
+        durability: ContractDataDurability::Persistent,
+    }));
+    // A failed read counts as deployed: better to report "not checked" than to replace a
+    // contract that might exist.
+    if !matches!(env.host().get_ledger_entry(&instance), Ok(None)) {
         Err(Unsupported::DeployedContract)
     } else {
         Ok(())
