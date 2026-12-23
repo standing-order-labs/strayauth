@@ -1,0 +1,93 @@
+//! Test signatures for classic `G...` accounts.
+//!
+//! The host checks these for real: it reads the account's signers from the ledger and verifies an
+//! ed25519 signature. Nobody can sign with a stranger's key, so inside the test ledger only, the
+//! account's signers are replaced by one key that this file owns.
+
+use ed25519_dalek::{Signer as _, SigningKey};
+use soroban_sdk::{
+    xdr::{
+        AccountId, HashIdPreimage, HashIdPreimageSorobanAuthorization, LedgerEntry,
+        LedgerEntryData, LedgerKey, LedgerKeyAccount, Limits, ScBytes, ScMap, ScSymbol, ScVal,
+        Signer, SignerKey, SorobanAddressCredentials, SorobanAuthorizedInvocation, Thresholds,
+        Uint256, VecM, WriteXdr,
+    },
+    Bytes, Env,
+};
+use std::rc::Rc;
+
+/// A fixed, public test key. It has no value on any network.
+const TEST_KEY: [u8; 32] = *b"strayauth test key, never funded";
+
+fn key(id: &AccountId) -> Rc<LedgerKey> {
+    Rc::new(LedgerKey::Account(LedgerKeyAccount {
+        account_id: id.clone(),
+    }))
+}
+
+fn load(env: &Env, id: &AccountId) -> Option<LedgerEntry> {
+    let (entry, _) = env.host().get_ledger_entry(&key(id)).ok()??;
+    Some((*entry).clone())
+}
+
+pub(crate) fn exists(env: &Env, id: &AccountId) -> bool {
+    load(env, id).is_some()
+}
+
+/// Make the test key the account's only signer. Does nothing if the account does not exist.
+pub(crate) fn use_test_key(env: &Env, id: &AccountId) {
+    let Some(mut entry) = load(env, id) else {
+        return;
+    };
+    if let LedgerEntryData::Account(account) = &mut entry.data {
+        let public = SigningKey::from_bytes(&TEST_KEY).verifying_key().to_bytes();
+        let signer = Signer {
+            key: SignerKey::Ed25519(Uint256(public)),
+            weight: 255,
+        };
+        // Master key weight 0, then low, medium and high thresholds of 1.
+        account.thresholds = Thresholds([0, 1, 1, 1]);
+        account.signers = VecM::try_from(vec![signer]).unwrap_or_default();
+    }
+    // Failing to write leaves the old signers in place, and the host then refuses the signature.
+    let _ = env.host().add_ledger_entry(&key(id), &Rc::new(entry), None);
+}
+
+/// Sign an entry the way a wallet does, but with the test key.
+pub(crate) fn sign(
+    env: &Env,
+    credentials: &SorobanAddressCredentials,
+    invocation: &SorobanAuthorizedInvocation,
+) -> ScVal {
+    let preimage = HashIdPreimage::SorobanAuthorization(HashIdPreimageSorobanAuthorization {
+        network_id: env.ledger().network_id().to_array().into(),
+        nonce: credentials.nonce,
+        signature_expiration_ledger: credentials.signature_expiration_ledger,
+        invocation: invocation.clone(),
+    });
+    let bytes = preimage.to_xdr(Limits::none()).unwrap_or_default();
+    let payload = env
+        .crypto()
+        .sha256(&Bytes::from_slice(env, &bytes))
+        .to_array();
+    let signing = SigningKey::from_bytes(&TEST_KEY);
+    signature_value(
+        &signing.verifying_key().to_bytes(),
+        &signing.sign(&payload).to_bytes(),
+    )
+    .unwrap_or(ScVal::Void)
+}
+
+/// `[{ public_key, signature }]`, the shape the host expects for classic accounts.
+fn signature_value(public: &[u8; 32], signature: &[u8; 64]) -> Option<ScVal> {
+    let symbol = |name: &str| Some(ScVal::Symbol(ScSymbol(name.try_into().ok()?)));
+    let bytes = |value: &[u8]| Some(ScVal::Bytes(ScBytes(value.to_vec().try_into().ok()?)));
+    let map = ScMap::sorted_from([
+        (symbol("public_key")?, bytes(public)?),
+        (symbol("signature")?, bytes(signature)?),
+    ])
+    .ok()?;
+    Some(ScVal::Vec(Some(
+        vec![ScVal::Map(Some(map))].try_into().ok()?,
+    )))
+}

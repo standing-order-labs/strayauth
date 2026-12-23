@@ -1,6 +1,6 @@
 //! Turn recorded entries into signed ones, so the host checks them as it would on the network.
 
-use crate::Entry;
+use crate::{account, Entry};
 use soroban_sdk::{
     testutils::{MockAuth, MockAuthInvoke},
     xdr::{
@@ -19,24 +19,31 @@ pub enum Unsupported {
     /// The address is a contract the scenario deployed, so replacing its `__check_auth` would
     /// change the scenario.
     DeployedContract,
-    /// The address is a classic `G...` account, which needs a real signature.
-    ClassicAccount,
+    /// The address is a classic `G...` account that does not exist on the scenario's ledger. The
+    /// host reads an account's signers from the ledger, so it cannot accept any signature for it.
+    MissingAccount,
+    /// The address is not one that can authorize contract calls.
+    NotAnAuthorizer,
 }
 
 impl std::fmt::Display for Unsupported {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
             Self::DeployedContract => "the authorizer is a contract deployed by the scenario",
-            Self::ClassicAccount => "the authorizer is a classic account",
+            Self::MissingAccount => "the authorizer's account does not exist on this ledger",
+            Self::NotAnAuthorizer => "this kind of address cannot authorize contract calls",
         })
     }
 }
 
 /// Check whether this library can sign for `authorizer` in `env`.
 pub(crate) fn can_sign(env: &Env, authorizer: &ScAddress) -> Result<(), Unsupported> {
-    let ScAddress::Contract(_) = authorizer else {
-        return Err(Unsupported::ClassicAccount);
-    };
+    match authorizer {
+        ScAddress::Contract(_) => {}
+        ScAddress::Account(id) if account::exists(env, id) => return Ok(()),
+        ScAddress::Account(_) => return Err(Unsupported::MissingAccount),
+        _ => return Err(Unsupported::NotAnAuthorizer),
+    }
     let deployed = env.to_ledger_snapshot().ledger_entries.iter().any(|(key, (entry, _))| {
         matches!((&**key, &entry.data), (LedgerKey::ContractData(k), LedgerEntryData::ContractData(_))
             if k.contract == *authorizer && k.key == ScVal::LedgerKeyContractInstance)
@@ -54,19 +61,28 @@ pub(crate) fn can_sign(env: &Env, authorizer: &ScAddress) -> Result<(), Unsuppor
 /// nonce, which is what happens when the same signed entry is submitted twice.
 pub(crate) fn enforce(env: &Env, entries: &[(usize, &Entry)]) {
     for (_, entry) in entries {
-        accept_any_signature(env, &entry.authorizer);
+        match &entry.authorizer {
+            ScAddress::Account(id) => account::use_test_key(env, id),
+            other => accept_any_signature(env, other),
+        }
     }
     let expires = env.ledger().sequence().saturating_add(VALID_FOR);
     let signed: std::vec::Vec<_> = entries
         .iter()
-        .map(|(position, entry)| SorobanAuthorizationEntry {
-            credentials: SorobanCredentials::Address(SorobanAddressCredentials {
+        .map(|(position, entry)| {
+            let mut credentials = SorobanAddressCredentials {
                 address: entry.authorizer.clone(),
                 nonce: *position as i64 + 1,
                 signature_expiration_ledger: expires,
                 signature: ScVal::Void,
-            }),
-            root_invocation: entry.invocation.clone(),
+            };
+            if let ScAddress::Account(_) = entry.authorizer {
+                credentials.signature = account::sign(env, &credentials, &entry.invocation);
+            }
+            SorobanAuthorizationEntry {
+                credentials: SorobanCredentials::Address(credentials),
+                root_invocation: entry.invocation.clone(),
+            }
         })
         .collect();
     env.set_auths(&signed);

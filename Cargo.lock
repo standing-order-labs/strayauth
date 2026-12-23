@@ -2151,6 +2151,7 @@ dependencies = [
  "batcher",
  "checkout-loose",
  "checkout-tied",
+ "ed25519-dalek",
  "proptest",
  "rewards",
  "soroban-ledger-snapshot",
