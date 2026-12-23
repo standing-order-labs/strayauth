@@ -6,10 +6,13 @@ use crate::{
     Call, Entry, Tie, Unsupported,
 };
 use soroban_sdk::{
-    testutils::EnvTestConfig,
+    testutils::{EnvTestConfig, Ledger as _},
     xdr::{ScAddress, ScVal},
     Env, Error, InvokeError, TryFromVal, Val,
 };
+
+/// Roughly how many seconds pass between two ledgers.
+const SECONDS_PER_LEDGER: u64 = 5;
 
 type Setup<'a, S> = Box<dyn Fn(&Env) -> S + 'a>;
 type MakeCall<'a, S> = Box<dyn Fn(&Env, &S) -> Call + 'a>;
@@ -62,6 +65,7 @@ pub struct Probe<'a, S> {
     call: MakeCall<'a, S>,
     invariants: std::vec::Vec<Rule<'a, S>>,
     numbers: std::vec::Vec<Number<'a, S>>,
+    delay: u32,
 }
 
 /// What an ordinary, fully signed run of the call looked like.
@@ -80,7 +84,17 @@ impl<'a, S> Probe<'a, S> {
             call: Box::new(call),
             invariants: std::vec::Vec::new(),
             numbers: std::vec::Vec::new(),
+            delay: 0,
         }
+    }
+
+    /// Submit detached entries this many ledgers after the scenario was set up, not at once.
+    ///
+    /// Whoever holds an entry chooses when to use it, up to its expiration ledger. Prices,
+    /// deadlines and balances may have moved by then. Time advances five seconds a ledger.
+    pub fn later(mut self, ledgers: u32) -> Self {
+        self.delay = ledgers;
+        self
     }
 
     /// Report a number, such as a balance, before the call, after it, and after a replay.
@@ -138,6 +152,12 @@ impl<'a, S> Probe<'a, S> {
         let entry = &base.entries[position];
         let (env, state) = self.fresh();
         can_sign(&env, &entry.authorizer).map_err(|why| Verdict::Skipped(Skip::Authorizer(why)))?;
+        env.ledger().with_mut(|ledger| {
+            ledger.sequence_number = ledger.sequence_number.saturating_add(self.delay);
+            ledger.timestamp = ledger
+                .timestamp
+                .saturating_add(u64::from(self.delay) * SECONDS_PER_LEDGER);
+        });
         enforce(&env, &[(position, entry)]);
         invoke(&env, root).map_err(Verdict::Refused)?;
         let broken = self.broken(&env, &state);
