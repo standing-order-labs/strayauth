@@ -35,10 +35,10 @@ transactions, nothing is exposed.
 
 | | |
 | --- | --- |
-| Vault without the check | [`CD65AK4D…PIPEJ`](https://stellar.expert/explorer/testnet/contract/CD65AK4D3JSRQAOLFC4X2G3PT3OVLOMOJFSIL2S5GPYWQBIJWSKPIPEJ) |
-| A transfer submitted without its deposit | [`47dc3221…`](https://stellar.expert/explorer/testnet/tx/47dc32210feb22f3c20aeda75f6ae063be4a38e584c0dbf3dec0b0bbff3be43a) |
-| Vault with the check, where the same attempt fails | [`CD6XBIDX…ASQDS`](https://stellar.expert/explorer/testnet/contract/CD6XBIDXC7CJ53KQTY4IZIJ5QUHXL3BYZ45ZFUTE4TYEDNU4IJDASQDS) |
-| A shop paid without its order being marked paid | [`73890515…`](https://stellar.expert/explorer/testnet/tx/738905158d8b21d4523a9769e256c655e5153b3dc64848562818e1adc65decfb) |
+| Vault without the check | [`CCAEGM2G…RVSHJ`](https://stellar.expert/explorer/testnet/contract/CCAEGM2GYRVR5A7USC7FFICLXJCE4E7NRCVRQBARTVLDDKFLTAPRVSHJ) |
+| A transfer submitted without its deposit | [`5a34d2ea…`](https://stellar.expert/explorer/testnet/tx/5a34d2ea89b1b73bb053de311b804c9ee739f3bffac0b768284ba390146b5979) |
+| Vault with the check, where the same attempt fails | [`CACOM4R4…MHC2F`](https://stellar.expert/explorer/testnet/contract/CACOM4R4YVMMVZWXJ34Z5GL5H3RXMSJJ7MN5ZROXE3JBWXXIOIUMHC2F) |
+| A shop paid without its order being marked paid | [`b928a779…`](https://stellar.expert/explorer/testnet/tx/b928a77900cf071d9ff902ed52c305862607cbeb5b98a96597d846a48ca978fe) |
 
 For four contracts, strayauth predicted from the unsigned transaction what the network then did.
 [The testnet record](docs/deployments/testnet.md) has the versions, hashes and commands.

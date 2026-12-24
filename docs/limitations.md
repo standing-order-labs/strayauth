@@ -30,7 +30,7 @@ Other orders and other subsets are not tried.
 copy mixes two ledgers. Run the check again if a result looks odd.
 
 **Test host and network.** Replays use the SDK's test host. Four contracts, all written for this
-repository, have been compared with testnet, on 2026-12-23. See the [testnet record](deployments/testnet.md).
+repository, have been compared with testnet, on 2026-12-24. See the [testnet record](deployments/testnet.md).
 
 **Changed arguments.** A stray entry says nothing about the outer call, so its submitter can also
 keep the outer call and change its arguments. A probe reports the stray entry, and does not try other
