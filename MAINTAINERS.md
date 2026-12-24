@@ -2,7 +2,7 @@
 
 | Name | GitHub | Role |
 | --- | --- | --- |
-| Richard Chibuike | [@frankrichard99](https://github.com/frankrichard99) | Lead maintainer |
+| Richard Chibuike Franklin | [@frankrichard99](https://github.com/frankrichard99) | Lead maintainer |
 
 There is one maintainer. More are wanted: [GOVERNANCE.md](GOVERNANCE.md#becoming-a-maintainer) says how.
 
