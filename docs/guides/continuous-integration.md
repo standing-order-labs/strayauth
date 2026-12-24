@@ -36,6 +36,10 @@ jobs:
 The job fails with exit code 1 on a finding, and with 2 when the check could not be done. Treat both
 as a failure. When a server is unreliable, repeat the step instead of ignoring code 2.
 
+
+To see the result on the job's page, add `--format markdown` and append the output to
+`$GITHUB_STEP_SUMMARY`. The exit code stays the same.
+
 ## Accepting a finding
 
 When a function is meant to come apart, name it. Then the job still fails on anything new:

@@ -65,6 +65,16 @@ fn classify_one(tx: &ContractTx, attached: &SorobanAuthorizationEntry) -> Attach
     }
 }
 
+/// What kind of entry this is, in a few words.
+pub fn describe(entry: &Attached) -> &'static str {
+    match (entry.is_exposed(), entry.by_source, entry.tie) {
+        (true, _, Tie::Creation) => "starts at a contract creation",
+        (true, _, _) => "can be submitted without the call",
+        (false, true, _) => "covered by the transaction signature",
+        (false, false, _) => "starts at the call itself",
+    }
+}
+
 /// The report `strayauth entries` prints.
 pub fn text(tx: &ContractTx, attached: &[Attached]) -> String {
     let mut out = format!("call {}\n", tx.call.function());
@@ -72,12 +82,8 @@ pub fn text(tx: &ContractTx, attached: &[Attached]) -> String {
         out += "  no authorization entries attached; simulate the transaction first\n";
     }
     for entry in attached {
-        let line = match (entry.is_exposed(), entry.by_source, entry.tie) {
-            (true, _, Tie::Creation) => "STRAY  starts at a contract creation",
-            (true, _, _) => "STRAY  can be submitted without the call",
-            (false, true, _) => "ok     covered by the transaction signature",
-            (false, false, _) => "ok     starts at the call itself",
-        };
+        let mark = if entry.is_exposed() { "STRAY" } else { "ok" };
+        let line = format!("{mark:<7}{}", describe(entry));
         let root = match &entry.root {
             Some(call) => format!("{}.{}", call.as_xdr().contract_address, call.function()),
             None => "a contract creation".to_string(),

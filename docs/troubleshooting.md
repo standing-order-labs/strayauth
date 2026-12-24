@@ -41,6 +41,9 @@ time or on state that has changed. Build the transaction again.
 
 ## Building
 
+**`error calling dlltool` on Windows.** rustup uses the `gnu` toolchain, which needs extra tools. Install
+the Visual Studio C++ build tools and run `rustup set default-host x86_64-pc-windows-msvc`.
+
 **`requires stellar-cli v30.0.0+` when building WASM.** Use `scripts/build-wasm.sh` or
 `stellar contract build`. Plain `cargo build` for the WASM target does not work with this SDK.
 

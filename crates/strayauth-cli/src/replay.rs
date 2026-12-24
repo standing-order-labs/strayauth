@@ -240,6 +240,15 @@ mod tests {
             lookups.get()
         );
         assert!(!text(&tx, &report).contains("note:"));
+        let table = crate::markdown::replay(&tx, &report);
+        let row = table.lines().last().unwrap();
+        assert!(row.starts_with("| ❌ | C"), "{row}");
+        assert!(
+            row.ends_with(
+                "transfer | goes through, and the whole call no longer works afterwards |"
+            ),
+            "{row}"
+        );
         let json = crate::json::replay(&tx, &report);
         assert_eq!(json["version"], 1);
         assert_eq!(json["findings"][0]["verdict"], "detached");
