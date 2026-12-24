@@ -3,7 +3,7 @@
 Four milestones. An open item links to its issue. One that says "idea" has none, which means that nobody
 has promised it. The [milestones](https://github.com/standing-order-labs/strayauth/milestones) list smaller issues too.
 
-## 1. Find and replay (done, unreleased)
+## 1. Find and replay (done, 0.1.0)
 
 - Record the entries of a call and replay each stray one.
 - Invariants, watched numbers, and the ledger entries a replay leaves out.
