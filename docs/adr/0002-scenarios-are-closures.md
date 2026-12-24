@@ -17,7 +17,8 @@ again in a new environment for the recording, the confirmation and each replay.
 
 - Works for contracts registered from Rust and from WASM.
 - The closures must do the same thing every time. The SDK generates the same addresses in each new
-  environment, so ordinary test setup already does.
+  environment, so ordinary test setup already does. Since 0.1.1 the library compares the start of every
+  run with the first one, and ends in an error when they differ.
 - Setup cost is paid for every replay. The model test runs 48 random chains in under a second, so
   this has not mattered yet.
 

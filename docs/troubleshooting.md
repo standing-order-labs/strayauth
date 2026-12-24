@@ -14,6 +14,11 @@ call. Usually a contract spends its own tokens through another contract and does
 has to approve something as an account would. If it is a wallet, add `assume_signed_by`. If it is a
 contract that spends its own tokens, it may need to call `authorize_as_current_contract`.
 
+**`the scenario is not repeatable`.** A probe runs your closures again for every replay, and this time they
+built another ledger or another call. The message names the first difference. Look for a counter, a clock, a
+random number or a file that is read. Take addresses from `Address::generate`, which gives the same ones in
+each new environment.
+
 **`invariant ... is false even without a replay`.** Check it against the state right after `setup`.
 An invariant such as "the order is paid" is false before the call. Write "money received means the
 order is paid" instead.

@@ -9,7 +9,8 @@ The crates in `crates/` and the specimens share one version. Before 1.0:
 
 - a **minor** version can change the library's interface, the command line, or the exact soroban-sdk
   version;
-- a **patch** version does none of these.
+- a **patch** version does none of these, unless a wrong clean result cannot be repaired without it. The
+  changelog then names the change.
 
 ## Steps
 

@@ -5,7 +5,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+
+- **A result could be wrong.** When a setup or call closure did something else in a later run, a replay started
+  from another ledger. A stray entry could then be refused for that reason and be reported as `ok`. Such a probe
+  now ends in an error that names the difference ([#46](https://github.com/standing-order-labs/strayauth/issues/46)). Probes whose closures do the
+  same every time, and the command line, were not affected.
+
+### Changed
+
+- `ProbeError` has a new case, `NotRepeatable`. Code that matches every case has to add it.
 
 ## 0.1.0 - 2026-12-24
 

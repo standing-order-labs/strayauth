@@ -80,4 +80,5 @@ on demand, see `Probe::on_source` in the [library reference](../reference/librar
 | `CallFailed` | The call fails even with every authorization granted. Fix the scenario first. |
 | `NotEnforceable` | The call works only with mocked authorization. A contract probably needs `authorize_as_current_contract`. |
 | `InvariantNeverHeld` | The invariant is false without any replay. Reword it. |
+| `NotRepeatable` | The closures did something else in a later run. Make them do the same every time. |
 | `Unsupported` | The authorizer cannot be given a test signature. A smart wallet needs `assume_signed_by`. |
