@@ -22,8 +22,8 @@ what happened.
 
 ## Status
 
-Early. Version 0.1.0 is the first release, nobody outside the project has reviewed the code, and we
-know of no users. The library and the command line work and are tested on Linux and Windows. The fault
+Early. Nobody outside the project has reviewed the code, and we know of no users. Please use the
+[latest release](https://github.com/standing-order-labs/strayauth/releases/latest). The library and the command line work and are tested on Linux and Windows. The fault
 itself was reproduced on testnet.
 
 How often real contracts have it is not known. In a sample of 230 testnet ledgers on 2026-12-23, 6 of
@@ -35,10 +35,10 @@ transactions, nothing is exposed.
 
 | | |
 | --- | --- |
-| Vault without the check | [`CCAEGM2G…RVSHJ`](https://stellar.expert/explorer/testnet/contract/CCAEGM2GYRVR5A7USC7FFICLXJCE4E7NRCVRQBARTVLDDKFLTAPRVSHJ) |
-| A transfer submitted without its deposit | [`5a34d2ea…`](https://stellar.expert/explorer/testnet/tx/5a34d2ea89b1b73bb053de311b804c9ee739f3bffac0b768284ba390146b5979) |
-| Vault with the check, where the same attempt fails | [`CACOM4R4…MHC2F`](https://stellar.expert/explorer/testnet/contract/CACOM4R4YVMMVZWXJ34Z5GL5H3RXMSJJ7MN5ZROXE3JBWXXIOIUMHC2F) |
-| A shop paid without its order being marked paid | [`b928a779…`](https://stellar.expert/explorer/testnet/tx/b928a77900cf071d9ff902ed52c305862607cbeb5b98a96597d846a48ca978fe) |
+| Vault without the check | [`CCEIEN46…RGUIN`](https://stellar.expert/explorer/testnet/contract/CCEIEN462F3QCUX3WHK2ZANVF5EGPKBGLDWNGATH4PR65QTUKRJRGUIN) |
+| A transfer submitted without its deposit | [`4a557cb9…`](https://stellar.expert/explorer/testnet/tx/4a557cb9a86c20119349cd9886a01e500b52fde983077e6da4f71cde2ffcc3cc) |
+| Vault with the check, where the same attempt fails | [`CCFEGI4C…6PANK`](https://stellar.expert/explorer/testnet/contract/CCFEGI4C7H74GEEU7I4SV3PHSVJH77JR25N4IPU3SE4W7NJEF7N6PANK) |
+| A shop paid without its order being marked paid | [`34f88efd…`](https://stellar.expert/explorer/testnet/tx/34f88efd5352f84388d6dbf33bf36bcd89e7369d4a298ef9e844230b80cf5981) |
 
 For four contracts, strayauth predicted from the unsigned transaction what the network then did.
 [The testnet record](docs/deployments/testnet.md) has the versions, hashes and commands.
