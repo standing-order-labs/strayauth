@@ -44,6 +44,13 @@ pub(crate) fn read(env: &Env) -> State {
     state
 }
 
+/// The first entry that is not the same in both states.
+pub(crate) fn first_difference(first: &State, second: &State) -> Option<String> {
+    let mut keys = first.keys().chain(second.keys());
+    keys.find(|key| first.get(key) != second.get(key))
+        .map(describe)
+}
+
 /// Every replay spends a nonce. That is bookkeeping, not an effect of the call.
 fn is_nonce(key: &LedgerKey) -> bool {
     matches!(key, LedgerKey::ContractData(data) if matches!(data.key, ScVal::LedgerKeyNonce(_)))

@@ -43,6 +43,9 @@ pub enum ProbeError {
     /// This invariant is already false before or after the ordinary call, so it says nothing
     /// about replays.
     InvariantNeverHeld(String),
+    /// The closures did not build the same ledger or the same call in every run, so a replay would
+    /// be compared with something else. Says what differed.
+    NotRepeatable(String),
     /// The call needs a signature this library cannot make.
     Unsupported(ScAddress, Unsupported),
 }
@@ -60,6 +63,12 @@ impl std::fmt::Display for ProbeError {
             Self::InvariantNeverHeld(name) => {
                 write!(f, "invariant `{name}` is false even without a replay")
             }
+            Self::NotRepeatable(what) => {
+                write!(
+                    f,
+                    "the scenario is not repeatable, a later run differs in {what}"
+                )
+            }
             Self::Unsupported(address, why) => {
                 write!(f, "cannot sign for {}: {why}", short(address))
             }
@@ -72,7 +81,7 @@ impl std::error::Error for ProbeError {}
 /// A repeatable scenario: how to set up the ledger, and which call the user makes.
 ///
 /// `setup` runs once for every replay, each time in a new environment. It must do the same thing
-/// every time.
+/// every time. A probe that notices a difference ends in [`ProbeError::NotRepeatable`].
 pub struct Probe<'a, S> {
     setup: Setup<'a, S>,
     call: MakeCall<'a, S>,
@@ -100,8 +109,37 @@ impl Baseline {
 /// Where a scenario's starting state comes from.
 type Ledger = Box<dyn Fn() -> SnapshotSourceInput>;
 
+/// Everything that is there before the call. Each run has to start from the same.
+struct Start {
+    call: Call,
+    info: LedgerInfo,
+    state: state::State,
+}
+
+impl Start {
+    fn read(env: &Env, call: &Call) -> Self {
+        Self {
+            call: call.clone(),
+            info: env.ledger().get(),
+            state: state::read(env),
+        }
+    }
+
+    /// What is different in `later`, if anything is.
+    fn difference(&self, later: &Self) -> Option<String> {
+        if let Some(entry) = state::first_difference(&self.state, &later.state) {
+            return Some(format!("the ledger entry {entry}"));
+        }
+        if self.info != later.info {
+            return Some("the ledger's number, time or settings".to_string());
+        }
+        (self.call != later.call).then(|| "the call".to_string())
+    }
+}
+
 /// What an ordinary, fully signed run of the call looked like.
 struct Baseline {
+    start: Start,
     call: Call,
     entries: std::vec::Vec<Entry>,
     before: std::vec::Vec<i128>,
@@ -210,14 +248,14 @@ impl<'a, S> Probe<'a, S> {
         let base = self.baseline()?;
         let findings = (0..base.entries.len())
             .map(|p| self.examine(&base, p))
-            .collect();
+            .collect::<Result<_, _>>()?;
         Ok(Report {
             call: base.call,
             findings,
         })
     }
 
-    fn examine(&self, base: &Baseline, position: usize) -> Finding {
+    fn examine(&self, base: &Baseline, position: usize) -> Result<Finding, ProbeError> {
         let entry = &base.entries[position];
         let without_replay = |verdict| Finding {
             entry: entry.clone(),
@@ -228,17 +266,17 @@ impl<'a, S> Probe<'a, S> {
             call_still_works: None,
         };
         let submits = base.submitter.as_ref() == Some(&entry.authorizer);
-        match (entry.tie(&base.call), entry.root()) {
+        Ok(match (entry.tie(&base.call), entry.root()) {
             (Tie::Tied, _) => without_replay(Verdict::Tied),
             _ if submits => without_replay(Verdict::Covered),
-            (Tie::Stray, Some(root)) => match self.replay(base, position, &root, &[]) {
+            (Tie::Stray, Some(root)) => match self.replay(base, position, &root, &[])? {
                 Ok(finding) => finding,
                 Err(Verdict::Refused(why)) => {
                     // Refused alone, but an earlier stray entry may be what it was waiting for.
                     let earlier = base.strays_before(position);
                     let retry = match earlier.is_empty() {
                         true => Err(Verdict::Refused(why.clone())),
-                        false => self.replay(base, position, &root, &earlier),
+                        false => self.replay(base, position, &root, &earlier)?,
                     };
                     retry.unwrap_or_else(|verdict| match verdict {
                         Verdict::Skipped(_) => without_replay(verdict),
@@ -250,11 +288,11 @@ impl<'a, S> Probe<'a, S> {
             (Tie::Creation, _) | (Tie::Stray, None) => {
                 without_replay(Verdict::Skipped(Skip::Creation))
             }
-        }
+        })
     }
 
-    /// Submit `root` alone, holding only the signature on the entry at `position`. The error is
-    /// the verdict when the replay could not start or was refused.
+    /// Submit `root` alone, holding only the signature on the entry at `position`. The inner error
+    /// is the verdict when the replay could not start or was refused.
     ///
     /// The stray calls in `earlier` are submitted first. Those that fail are left out, as anyone
     /// doing this for real would leave them out.
@@ -264,9 +302,20 @@ impl<'a, S> Probe<'a, S> {
         position: usize,
         root: &Call,
         earlier: &[(usize, Call)],
+    ) -> Result<Result<Finding, Verdict>, ProbeError> {
+        let run = self.again(&base.start)?;
+        Ok(self.replay_in(run, base, position, root, earlier))
+    }
+
+    fn replay_in(
+        &self,
+        (env, state, call): (Env, S, Call),
+        base: &Baseline,
+        position: usize,
+        root: &Call,
+        earlier: &[(usize, Call)],
     ) -> Result<Finding, Verdict> {
         let entry = &base.entries[position];
-        let (env, state, call) = self.fresh();
         let assumed = self.assumed(&state);
         can_sign(&env, &entry.authorizer, &assumed)
             .map_err(|why| Verdict::Skipped(Skip::Authorizer(why)))?;
@@ -377,18 +426,24 @@ impl<'a, S> Probe<'a, S> {
 
     fn baseline(&self) -> Result<Baseline, ProbeError> {
         let (env, _state, call) = self.fresh();
+        let start = Start::read(&env, &call);
         env.mock_all_auths_allowing_non_root_auth();
         invoke(&env, &call).map_err(|why| ProbeError::CallFailed(why.to_string()))?;
         let entries = recorded(&env);
-        self.confirm(call, entries)
+        self.confirm(call, entries, start)
     }
 
     /// Granting everything hides mistakes that the network would refuse, such as a contract that
     /// forgets `authorize_as_current_contract`. Replays on top of such a call would mean nothing.
     ///
     /// Returns what that run looked like.
-    fn confirm(&self, call: Call, entries: std::vec::Vec<Entry>) -> Result<Baseline, ProbeError> {
-        let (env, state, _) = self.fresh();
+    fn confirm(
+        &self,
+        call: Call,
+        entries: std::vec::Vec<Entry>,
+        first: Start,
+    ) -> Result<Baseline, ProbeError> {
+        let (env, state, _) = self.again(&first)?;
         self.check_invariants(&env, &state)?;
         let before = self.read(&env, &state);
         let assumed = self.assumed(&state);
@@ -416,6 +471,7 @@ impl<'a, S> Probe<'a, S> {
             .as_ref()
             .map(|who| ScAddress::from(&who(&state)));
         Ok(Baseline {
+            start: first,
             call,
             entries,
             before,
@@ -423,6 +479,15 @@ impl<'a, S> Probe<'a, S> {
             writes,
             submitter,
         })
+    }
+
+    /// A new environment that has to start like the first one.
+    fn again(&self, first: &Start) -> Result<(Env, S, Call), ProbeError> {
+        let (env, state, call) = self.fresh();
+        match first.difference(&Start::read(&env, &call)) {
+            Some(what) => Err(ProbeError::NotRepeatable(what)),
+            None => Ok((env, state, call)),
+        }
     }
 
     fn fresh(&self) -> (Env, S, Call) {
