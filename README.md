@@ -22,7 +22,7 @@ what happened.
 
 ## Status
 
-Early. Version 0.1.0 is not released yet, nobody outside the project has reviewed the code, and we
+Early. Version 0.1.0 is the first release, nobody outside the project has reviewed the code, and we
 know of no users. The library and the command line work and are tested on Linux and Windows. The fault
 itself was reproduced on testnet.
 
