@@ -23,12 +23,16 @@ has promised it. The [milestones](https://github.com/standing-order-labs/strayau
 - Other orders and subsets of stray entries, with a limit on the number tried ([#31](https://github.com/standing-order-labs/strayauth/issues/31)).
 - Replay from a snapshot file on the command line, without a network ([#21](https://github.com/standing-order-labs/strayauth/issues/21)).
 - One report for several calls, for a contract's whole interface ([#26](https://github.com/standing-order-labs/strayauth/issues/26)).
+- Other arguments for the outer call, which a stray entry does not fix ([#52](https://github.com/standing-order-labs/strayauth/issues/52)).
+- A search through the arguments of a call ([#53](https://github.com/standing-order-labs/strayauth/issues/53)).
+- A change to the ledger before a replay, such as a new price ([#48](https://github.com/standing-order-labs/strayauth/issues/48)).
 
 ## 4. Everyday use
 
+- Reports that show the arguments of a stray call ([#45](https://github.com/standing-order-labs/strayauth/issues/45)) and mark accepted findings ([#44](https://github.com/standing-order-labs/strayauth/issues/44)).
 - A release on crates.io (idea).
-- A ready-made GitHub Actions step for contract repositories (idea).
-- A comparison of replays with testnet for contracts that other people wrote (idea).
+- A ready-made GitHub Actions step for contract repositories ([#50](https://github.com/standing-order-labs/strayauth/issues/50)).
+- A comparison of replays with testnet for contracts that other people wrote ([#54](https://github.com/standing-order-labs/strayauth/issues/54)).
 
 ## Not planned
 
