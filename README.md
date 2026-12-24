@@ -4,6 +4,9 @@ Test whether part of a signed Soroban call can be submitted on its own. For peop
 contracts that move something on behalf of a user.
 
 [![CI](https://github.com/standing-order-labs/strayauth/actions/workflows/ci.yml/badge.svg)](https://github.com/standing-order-labs/strayauth/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/standing-order-labs/strayauth)](https://github.com/standing-order-labs/strayauth/releases/latest)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Status: early, unaudited](https://img.shields.io/badge/status-early%20%C2%B7%20unaudited-orange)](#status)
 
 ## The problem
 
