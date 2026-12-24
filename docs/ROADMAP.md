@@ -1,7 +1,7 @@
 # Roadmap
 
-Four milestones. An open item links to an issue once there is one. Until then it says "idea", which
-means that nobody has promised it.
+Four milestones. An open item links to its issue. One that says "idea" has none, which means that nobody
+has promised it. The [milestones](https://github.com/standing-order-labs/strayauth/milestones) list smaller issues too.
 
 ## 1. Find and replay (done, unreleased)
 
@@ -14,15 +14,15 @@ means that nobody has promised it.
 
 ## 2. More signers (next)
 
-- Real signatures for contract accounts, supplied by the test, so that the wallet's own rules count (idea).
-- Entries that authorize creating a contract (idea).
-- Multisig accounts, to show which signers a stray entry needs (idea).
+- Real signatures for contract accounts, supplied by the test, so that the wallet's own rules count ([#29](https://github.com/standing-order-labs/strayauth/issues/29)).
+- Entries that authorize creating a contract ([#25](https://github.com/standing-order-labs/strayauth/issues/25)).
+- Multisig accounts, to show which signers a stray entry needs ([#30](https://github.com/standing-order-labs/strayauth/issues/30)).
 
 ## 3. More ways to come apart
 
-- Other orders and subsets of stray entries, with a limit on the number tried (idea).
-- Replay from a snapshot file on the command line, without a network (idea).
-- One report for several calls, for a contract's whole interface (idea).
+- Other orders and subsets of stray entries, with a limit on the number tried ([#31](https://github.com/standing-order-labs/strayauth/issues/31)).
+- Replay from a snapshot file on the command line, without a network ([#21](https://github.com/standing-order-labs/strayauth/issues/21)).
+- One report for several calls, for a contract's whole interface ([#26](https://github.com/standing-order-labs/strayauth/issues/26)).
 
 ## 4. Everyday use
 
