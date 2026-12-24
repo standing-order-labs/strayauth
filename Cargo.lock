@@ -285,7 +285,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "batcher"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rewards",
  "soroban-sdk",
@@ -445,14 +445,14 @@ dependencies = [
 
 [[package]]
 name = "checkout-loose"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
 
 [[package]]
 name = "checkout-tied"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
@@ -1775,14 +1775,14 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "plan-loose"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
 
 [[package]]
 name = "plan-tied"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
@@ -1987,7 +1987,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "rewards"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
@@ -2578,7 +2578,7 @@ dependencies = [
 
 [[package]]
 name = "strayauth"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "batcher",
  "checkout-loose",
@@ -2598,7 +2598,7 @@ dependencies = [
 
 [[package]]
 name = "strayauth-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "clap",
  "proptest",
@@ -2622,14 +2622,14 @@ checksum = "13c2bddecc57b384dee18652358fb23172facb8a2c51ccc10d74c157bdea3292"
 
 [[package]]
 name = "swap-loose"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
 
 [[package]]
 name = "swap-tied"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
@@ -2872,14 +2872,14 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "vault-loose"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
 
 [[package]]
 name = "vault-tied"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "soroban-sdk",
 ]
