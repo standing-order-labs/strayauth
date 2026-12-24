@@ -143,5 +143,8 @@ Next are real signatures for smart wallets, more orders of submission, and a rel
 Start with [CONTRIBUTING.md](CONTRIBUTING.md). Issues get a first answer within 5 business days.
 Report security problems in private, as [SECURITY.md](SECURITY.md) explains.
 
+To ask something, share what you are building, or
+say what must stay together in your contract, use [Discussions](https://github.com/standing-order-labs/strayauth/discussions).
+
 Part of [Standing Order Labs](https://github.com/standing-order-labs), which builds tools for payments
 that do only what was agreed. Licensed under [Apache-2.0](LICENSE).
