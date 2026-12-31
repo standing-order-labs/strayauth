@@ -19,9 +19,13 @@ built another ledger or another call. The message names the first difference. Lo
 random number or a file that is read. Take addresses from `Address::generate`, which gives the same ones in
 each new environment.
 
-**`invariant ... is false even without a replay`.** Check it against the state right after `setup`.
-An invariant such as "the order is paid" is false before the call. Write "money received means the
-order is paid" instead.
+**`invariant ... is false before the call, even without a replay`.** Check the invariant against the state
+right after `setup`. An invariant such as "the order is paid" is false before the call; write "money
+received means the order is paid" instead.
+
+**`invariant ... is false after the call, even without a replay`.** The ordinary call itself broke the
+invariant, with no detached entry replayed. Either the contract or the scenario has a bug, or the
+invariant does not hold for the normal call.
 
 **A test fails with `not shown to be tied` and the report says `SKIPPED`.** The entry was not
 examined. This is not a finding. It means you have no answer for that entry.

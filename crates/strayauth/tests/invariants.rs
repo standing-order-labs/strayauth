@@ -48,11 +48,16 @@ fn only_broken_invariants_are_named() {
 fn an_invariant_that_is_false_from_the_start_is_an_error() {
     let error = common::deposit(common::loose, 100)
         .invariant("never", |_, _| false)
-        .run();
+        .run()
+        .unwrap_err();
     assert_eq!(
         error,
-        Err(ProbeError::InvariantNeverHeld("never".to_string()))
+        ProbeError::InvariantNeverHeld {
+            name: "never".to_string(),
+            after_call: false,
+        }
     );
+    assert!(error.to_string().contains("before the call"), "{error}");
 }
 
 #[test]
@@ -61,11 +66,14 @@ fn an_invariant_that_the_call_itself_breaks_is_an_error() {
         .invariant("vault stays empty", |env, s| {
             common::balance(env, &s.token, &s.vault) == 0
         })
-        .run();
+        .run()
+        .unwrap_err();
     assert_eq!(
         error,
-        Err(ProbeError::InvariantNeverHeld(
-            "vault stays empty".to_string()
-        ))
+        ProbeError::InvariantNeverHeld {
+            name: "vault stays empty".to_string(),
+            after_call: true,
+        }
     );
+    assert!(error.to_string().contains("after the call"), "{error}");
 }

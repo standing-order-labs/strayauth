@@ -46,7 +46,12 @@ pub enum ProbeError {
     NotEnforceable(String),
     /// This invariant is already false before or after the ordinary call, so it says nothing
     /// about replays.
-    InvariantNeverHeld(String),
+    InvariantNeverHeld {
+        /// The name passed to [`Probe::invariant`].
+        name: String,
+        /// `false` if it failed right after setup, `true` if the ordinary call itself broke it.
+        after_call: bool,
+    },
     /// The code of this invariant or watched number panicked before or after the ordinary call, so
     /// there is nothing to compare a replay with.
     Panicked(String),
@@ -70,8 +75,12 @@ impl std::fmt::Display for ProbeError {
                     "the call passes with mocked authorization but not with signatures: {why}"
                 )
             }
-            Self::InvariantNeverHeld(name) => {
-                write!(f, "invariant `{name}` is false even without a replay")
+            Self::InvariantNeverHeld { name, after_call } => {
+                let when = if *after_call { "after" } else { "before" };
+                write!(
+                    f,
+                    "invariant `{name}` is false {when} the call, even without a replay"
+                )
             }
             Self::Panicked(name) => write!(
                 f,
@@ -567,10 +576,10 @@ impl<'a, S> Probe<'a, S> {
         Ok(broken)
     }
 
-    fn check_invariants(&self, env: &Env, state: &S) -> Result<(), ProbeError> {
+    fn check_invariants(&self, env: &Env, state: &S, after_call: bool) -> Result<(), ProbeError> {
         let broken = self.broken(env, state).map_err(ProbeError::Panicked)?;
         match broken.into_iter().next() {
-            Some(name) => Err(ProbeError::InvariantNeverHeld(name)),
+            Some(name) => Err(ProbeError::InvariantNeverHeld { name, after_call }),
             None => Ok(()),
         }
     }
@@ -600,7 +609,7 @@ impl<'a, S> Probe<'a, S> {
         first: Start,
     ) -> Result<Baseline, ProbeError> {
         let (env, state, _) = self.again(&first)?;
-        self.check_invariants(&env, &state)?;
+        self.check_invariants(&env, &state, false)?;
         let before = self.read(&env, &state).map_err(ProbeError::Panicked)?;
         let assumed = self.assumed(&state);
         let signed_contracts = self.signed_addresses(&state);
@@ -620,7 +629,7 @@ impl<'a, S> Probe<'a, S> {
             Some((address, reason)) => ProbeError::Unsupported(address, reason),
             None => ProbeError::NotEnforceable(why.to_string()),
         })?;
-        self.check_invariants(&env, &state)?;
+        self.check_invariants(&env, &state, true)?;
         let after = self.read(&env, &state).map_err(ProbeError::Panicked)?;
         let writes = self.writes(&start, &env);
         let submitter = self
