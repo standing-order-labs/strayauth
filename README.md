@@ -217,6 +217,7 @@ are building, or to say what must stay together in your contract, use [Discussio
 [@JosephOladele](https://github.com/JosephOladele),
 [@Josh-leaz](https://github.com/Josh-leaz),
 [@Just-busayo](https://github.com/Just-busayo),
+[@Mike008-Div](https://github.com/Mike008-Div),
 [@newchannelid432-code](https://github.com/newchannelid432-code),
 [@techrich90](https://github.com/techrich90),
 [@temmy-lang23](https://github.com/temmy-lang23),
