@@ -17,6 +17,7 @@ Classifies the authorization entries attached to a transaction. Works offline.
 | --- | --- |
 | `--tx-file <PATH>` | A UTF-8 file that holds the transaction. Cannot be combined with `--tx`. |
 | `--tx <TX>` | The transaction as base64 XDR. Read from standard input when left out. |
+| `--require-entries` | Exit with code 2 when no authorization entries are attached. Use in CI or scripts to catch unsimulated transactions. |
 
 Entries with source-account credentials are reported as covered by the transaction signature. All
 other kinds, including the address-bound ones from CAP-71, can be taken out of the transaction.

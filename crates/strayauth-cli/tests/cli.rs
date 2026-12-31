@@ -217,3 +217,52 @@ fn a_utf_16_file_is_an_error_that_says_what_to_do() {
         );
     }
 }
+
+#[test]
+fn require_entries_fails_with_two_when_none_are_attached() {
+    use soroban_sdk::xdr::{
+        ContractId, Hash, HostFunction, InvokeContractArgs, InvokeHostFunctionOp, Limits, Memo,
+        MuxedAccount, Operation, OperationBody, Preconditions, ScAddress, ScSymbol, SequenceNumber,
+        Transaction, TransactionEnvelope, TransactionExt, Uint256, VecM, WriteXdr,
+    };
+
+    let op = Operation {
+        source_account: None,
+        body: OperationBody::InvokeHostFunction(InvokeHostFunctionOp {
+            host_function: HostFunction::InvokeContract(InvokeContractArgs {
+                contract_address: ScAddress::Contract(ContractId(Hash([9; 32]))),
+                function_name: ScSymbol("ping".try_into().unwrap()),
+                args: VecM::default(),
+            }),
+            auth: VecM::default(),
+        }),
+    };
+    let empty_tx = TransactionEnvelope::Tx(soroban_sdk::xdr::TransactionV1Envelope {
+        tx: Transaction {
+            source_account: MuxedAccount::Ed25519(Uint256([1; 32])),
+            fee: 100,
+            seq_num: SequenceNumber(1),
+            cond: Preconditions::None,
+            memo: Memo::None,
+            operations: vec![op].try_into().unwrap(),
+            ext: TransactionExt::V0,
+        },
+        signatures: VecM::default(),
+    })
+    .to_xdr_base64(Limits::none())
+    .unwrap();
+
+    // Without --require-entries, an unsimulated transaction exits with 0.
+    let ok = strayauth(&["entries", "--tx", &empty_tx], "");
+    assert_eq!(ok.status.code(), Some(0));
+
+    // With --require-entries, it exits with 2 and explains on stderr.
+    let fail = strayauth(&["entries", "--require-entries", "--tx", &empty_tx], "");
+    assert_eq!(fail.status.code(), Some(2));
+    assert!(fail.stdout.is_empty());
+    let stderr = String::from_utf8(fail.stderr).unwrap();
+    assert!(
+        stderr.starts_with("error: ") && stderr.contains("no authorization entries"),
+        "{stderr}"
+    );
+}

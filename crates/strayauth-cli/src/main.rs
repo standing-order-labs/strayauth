@@ -57,6 +57,9 @@ enum Command {
     Entries {
         #[command(flatten)]
         source: Source,
+        /// Exit with code 2 when the transaction carries no authorization entries.
+        #[arg(long)]
+        require_entries: bool,
     },
     /// Replay parts of a transaction against a copy of a live network's state.
     ///
@@ -125,8 +128,17 @@ fn unmatched<'a>(allow: &[&'a str], report: &Report) -> std::collections::BTreeS
 /// Returns whether anything was found.
 fn run(args: Args) -> Result<bool, Box<dyn std::error::Error>> {
     match args.command {
-        Command::Entries { source } => {
+        Command::Entries {
+            source,
+            require_entries,
+        } => {
             let tx = tx::decode(&input(source)?)?;
+            if require_entries && tx.auth.is_empty() {
+                return Err(
+                    "the transaction has no authorization entries attached (simulate it first)"
+                        .into(),
+                );
+            }
             let attached = entries::classify(&tx);
             match args.format {
                 Format::Text => print!("{}", entries::text(&tx, &attached)),

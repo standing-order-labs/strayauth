@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Ver
 
 ### Added
 
+- `strayauth entries --require-entries` exits with code 2 and explains on standard error when the transaction carries no authorization entries, catching unsimulated transactions ([#16](https://github.com/standing-order-labs/strayauth/issues/16)).
 - `Probe::signed_by` lets a test supply a signing function for a deployed contract account (such as a smart
   wallet), so its own `__check_auth` runs during confirmation and every replay while keeping the same nonces
   ([#29](https://github.com/standing-order-labs/strayauth/issues/29)).
